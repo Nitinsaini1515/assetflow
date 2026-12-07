@@ -1,4 +1,4 @@
-import mongoose from mongoose
+import mongoose from mongoose;
 const labSchema =  new mongoose.Schema({
   labName:{
     type:String,
@@ -22,12 +22,12 @@ const labSchema =  new mongoose.Schema({
     required:true,
   },
   assignedAssistant:{
-    type:mongoose.Schema.Types.objectId,
+    type:mongoose.Schema.Types.ObjectId,
     ref:"Assistant",
   },
   isActive:{
     type:Boolean,
-    required:True,
+    default:true,
   }
 }
 ,{timestamps:true})
