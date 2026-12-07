@@ -1,40 +1,87 @@
+
 import mongoose from "mongoose";
 
-const assetSchema = new mongoose.schema({
-assetName:{
+const assetSchema = new mongoose.Schema(
+  {
+    assetName: {
+      type: String,
+      required: true,
+      trim: true,
+    },
 
-},
-assetType:{
+    assetType: {
+      type: String,
+      enum: [
+        "Computer",
+        "CPU",
+        "Monitor",
+        "Keyboard",
+        "Mouse",
+        "Projector",
+        "Printer",
+        "Router",
+        "Other",
+      ],
+      required: true,
+    },
 
-},
-description:{
+    description: {
+      type: String,
+      default: "",
+    },
 
-},
-// ye asset code ky hai 
-// assetCode:{
+    assetCode: {
+      type: String,
+      required: true,
+      unique: true,
+    },
 
-// },
-// handle it ki kya pta asset konsa choose kia hai jarurui thodi pc
-// pcNumber:{
+    pcNumber: {
+      type: String,
+      default: null,
+    },
 
-// }
-labId:{
+    labId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Lab",
+      required: true,
+    },
 
-}
+    assignedTo: {
+      type: mongoose.Schema.Types.ObjectId,
+      refPath: "assignedToModel",
+      default: null,
+    },
 
-// pc_number string
-// lab_id objectid
-// assigned_to objectid
-// assigned_to_role string
-// assigned_by object_id
-// assigned_by_role string 
-// department string
-// location string
-// purchase_Date date
-// condition string
+    assignedToModel: {
+      type: String,
+      enum: ["User", "Faculty", "Admin"],
+      default: null,
+    },
 
+    assignedBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Admin",
+      required: true,
+    },
 
+    condition: {
+      type: String,
+      enum: ["New", "Good", "Fair", "Damaged", "UnderRepair"],
+      default: "Good",
+    },
 
-},{timeStamp:true})
+    purchaseDate: {
+      type: Date,
+      default: null,
+    },
 
-export const Asset = mongoose.model("Asset",assetSchema)
+    location: {
+      type: String,
+      default: "",
+    },
+  },
+  { timestamps: true }
+);
+
+export const Asset = mongoose.model("Asset", assetSchema);
