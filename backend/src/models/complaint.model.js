@@ -64,7 +64,7 @@ const complaintSchema = new mongoose.Schema(
     status: {
       type: String,
       required: true,
-      // choice deni hai
+      // choice deni haI
     },
     escalatedAt: {
       type: date,

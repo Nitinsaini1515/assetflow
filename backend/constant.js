@@ -1,1 +1,1 @@
-export const db_name = "nitin_saini"
+export const DB_NAME ="gamern662_db_user"
