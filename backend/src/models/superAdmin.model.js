@@ -7,6 +7,14 @@ const superAdminSchema = new mongoose.Schema(
     },
     role: {
       type: String,
+         enum: [
+        "superAdmin",
+        "admin",
+        "technician",
+        "faculty",
+        "student",
+        "labAssistant",
+      ],
       required: true,
     },
     email: {

@@ -9,10 +9,10 @@ const labSchema =  new mongoose.Schema({
     required:true,
   },
   department:{
-    type:String,
-    required:true,
-    // give choice of dept
-  }, 
+             type:mongoose.Schema.Types.ObjectId,
+             ref:"Department",
+             required:true
+          },
   floor:{
     type:String,
     required:true,

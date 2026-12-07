@@ -6,10 +6,26 @@ const labAssistantSchema = new mongoose.Schema(
       type: String,
       required: true,
     },
+    roll: {
+      type: String,
+      enum: [
+        "superAdmin",
+        "admin",
+        "technician",
+        "faculty",
+        "student",
+        "labAssistant",
+      ],
+      required: true,
+    },
+    department:{
+               type:mongoose.Schema.Types.ObjectId,
+               ref:"Department",
+               required:true
+            },
     assignedLab: {
       type: mongoose.Schema.Types.ObjectId,
-      ref: "Asset",
-      // handle karo
+      ref: "Lab",
     },
     email: {
       type: String,
@@ -25,19 +41,19 @@ const labAssistantSchema = new mongoose.Schema(
       type: Number,
       required: true,
     },
-    employeeId:{
-       type: String,
+    employeeId: {
+      type: String,
       unique: true,
       required: true,
     },
-    idCardphoto:{
-       type: String,
+    idCardphoto: {
+      type: String,
       required: true,
     },
-    isActive:{
-     type: String,
+    isActive: {
+      type: String,
       required: true,
-    }
+    },
   },
   { timeStamps: true }
 );

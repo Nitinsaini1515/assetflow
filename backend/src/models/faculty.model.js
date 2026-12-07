@@ -6,11 +6,23 @@ const facultySchema = new mongoose.Schema(
       type: String,
       required: true,
     },
-    role: {
+      roll: {
       type: String,
+      enum: [
+        "superAdmin",
+        "admin",
+        "technician",
+        "faculty",
+        "student",
+        "labAssistant",
+      ],
       required: true,
-      // handle karna hai
     },
+    department:{
+               type:mongoose.Schema.Types.ObjectId,
+               ref:"Department",
+               required:true
+            },
     email: {
       type: String,
       unique: true,

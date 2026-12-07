@@ -9,23 +9,34 @@ const complaintSchema = new mongoose.Schema(
     assignedAssistant: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Assistant",
+      default:null,
     },
+       department:{
+           type:mongoose.Schema.Types.ObjectId,
+           ref:"Department",
+           required:true
+        },
+      
     labId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Lab",
+      required:true
     },
     studentId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Student",
+      required:true,
     },
     assetId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Asset",
+      required:true,
     },
 
     assignedTechnician: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Technician",
+      default:null
     },
     subject: {
       type: String,
@@ -37,43 +48,60 @@ const complaintSchema = new mongoose.Schema(
     },
     categroy: {
       type: String,
-      //  options/choice deni hai
+       enum: [
+        "Hardware",
+        "Software",
+        "Network",
+        "Electrical",
+        "Other",
+      ],
       required: true,
     },
     priority: {
       type: String,
-      // choice deni hai
+           enum: ["Low", "Medium", "High", "Critical"],
       required: true,
+      default:"Medium"
     },
     currentLevel: {
       type: String,
       required: true,
+      enum: ["LabAssistant", "Technician", "Admin"],
+      default: "LabAssistant",
     },
     assistantRemark: {
       type: String,
-      required: true,
+      default:""
     },
     technicianRemark: {
       type: String,
-      required: true,
+    default:""
     },
     resultion: {
       type: String,
-      required: true,
+      default:""
     },
     status: {
       type: String,
-      required: true,
-      // choice deni haI
+     enum: [
+        "Pending",
+        "Assigned",
+        "InProgress",
+        "Escalated",
+        "Resolved",
+        "Rejected",
+        "Closed",
+      ],
+      default: "Pending",
     },
     escalatedAt: {
-      type: date,
-      required: true,
+      type: Date,
+      default:null
       // handle karna hai
     },
     resolvedAt:{
-       type:date,
-    required:true,
+       type:Date,
+       default:null
     // same handle karo 
     }
 

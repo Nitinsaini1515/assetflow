@@ -5,22 +5,29 @@ const technicianSchema = new mongoose.Schema(
       type: String,
       required: true,
     },
-    // role:{
-    //   handle it
-    // }
-
+     roll: {
+      type: String,
+      enum: [
+        "superAdmin",
+        "admin",
+        "technician",
+        "faculty",
+        "student",
+        "labAssistant",
+      ],
+      required: true,
+    },
     email: {
       type: String,
       required: true,
       lowercase: true,
       unique: true,
-      // ends with lagana hai
     },
     passWord: {
       type: String,
       unique: true,
       required: true,
-      // length lagani hai
+     maxlength:15
     },
     profilePic: {
       type: string,
@@ -34,6 +41,11 @@ const technicianSchema = new mongoose.Schema(
       type: Boolean,
       required: true,
     },
+    department:{
+               type:mongoose.Schema.Types.ObjectId,
+               ref:"Department",
+               required:true
+            },
     employeeId:{
       type: string,
       required: true,

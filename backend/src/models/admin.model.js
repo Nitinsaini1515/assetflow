@@ -8,13 +8,20 @@ const adminSchema = new mongoose.Schema(
     },
     role: {
       type: String,
-      // value deni padegi
+        enum: [
+        "superAdmin",
+        "admin",
+        "technician",
+        "faculty",
+        "student",
+        "labAssistant"
+    ],
       required: true,
     },
     adminId: {
       type: String,
-      // id kaise provide hogi?
       required: true,
+      unique:true,
     },
     email: {
       type: String,
@@ -34,8 +41,14 @@ const adminSchema = new mongoose.Schema(
       type: Boolean,
       required: true,
     },
+    department:{
+       type:mongoose.Schema.Types.ObjectId,
+       ref:"Department",
+       required:true
+    },
     createdBy: {
-      // by superadmin
+      type:mongoose.Schema.Types.ObjectId,
+      ref:"SuperAdmin"
     },
   },
   {

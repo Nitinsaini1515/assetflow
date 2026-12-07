@@ -1,56 +1,82 @@
 import mongoose from "mongoose";
-const studentSchema = new mongoose.Schema({
-name:{
-  type:String,
-  required:true,
-},
-rollNumber:{
-  type:String,
-  required:true,
-  unique:true,
-},
-collegeEmail:
-{
-    type:String,
-  required:true,
-  lowercase:true,
-  unique:true,
-  // ends with lagana hai 
-},
-passWord:
-{
-  type:String,
-  unique:true,
-  required:true,
-  // length lagani hai 
-},
-profilePic:{
+const studentSchema = new mongoose.Schema(
+  {
+    name: {
+      type: String,
+      required: true,
+    },
+    roll: {
+      type: String,
+      enum: [
+        "superAdmin",
+        "admin",
+        "technician",
+        "faculty",
+        "student",
+        "labAssistant",
+      ],
+      required: true,
+    },
+    rollNumber: {
+      type: String,
+      required: true,
+      unique: true,
+    },
+    collegeEmail: {
+      type: String,
+      required: true,
+      lowercase: true,
+      unique: true,
+      match: /^[a-zA-Z0-9._%+-]+@college-domain\.com$/,
+    },
+    passWord: {
+      type: String,
+      unique: true,
+      required: true,
+      match: /^(?=.*[!@#$%^&*])(?=.*[A-Za-z])(?=.*\d).+$/,
+      maxlength: 15,
+    },
+    profilePic: {
+      type: string,
+      required: true,
+    },
 
-},
-department:{
-type:string,
-required:true,
-// choice of departments
-},course:{
-type:String,
-required:true,
-// choice of departments
-},
-year:{
-type:Number,
-required:true,
-// choice of years
-},
-semester:{
-type:Number,
-required:true,
-// eum:[""] selection dena hai 
-},
-isActive:{
-  type:Boolean,
-  required:true,
-}
+  department:{
+             type:mongoose.Schema.Types.ObjectId,
+             ref:"Department",
+             required:true
+          },
+    course: {
+      type: String,
+      required: true,
+      Enum: [
+        "BTech",
+        "MTech",
+        "BCA",
+        " MCA",
+        "BBA",
+        "MBA",
+        "BSc",
+        "MSc",
+        "Diploma",
+      ],
+    },
+    year: {
+      type: Number,
+      required: true,
+      enum: ["1st", "2nd", "3rd", "4th"],
+    },
+    semester: {
+      type: Number,
+      required: true,
+      enum: [1, 2, 3, 4, 5, 6, 7, 8],
+    },
+    isActive: {
+      type: Boolean,
+      required: true,
+    },
+  },
+  { timestamps: true }
+);
 
-},{timestamps:true})
-
-export const Student = mongoose.model("Student",studentSchema)
+export const Student = mongoose.model("Student", studentSchema);
