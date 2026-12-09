@@ -55,7 +55,7 @@ const assetSchema = new mongoose.Schema(
 
     assignedToModel: {
       type: String,
-      enum: ["User", "Faculty", "Admin"],
+      enum: ["labAssistant", "Faculty", "Admin"],
       default: null,
     },
 
@@ -80,8 +80,14 @@ const assetSchema = new mongoose.Schema(
       type: String,
       default: "",
     },
+    isActive:{
+      type:bool,
+      default:true,
+    }
   },
+  
   { timestamps: true }
+
 );
 
 export const Asset = mongoose.model("Asset", assetSchema);
