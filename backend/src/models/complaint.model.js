@@ -1,7 +1,7 @@
 import mongoose from "mongoose";
 const complaintSchema = new mongoose.Schema(
   {
-    complainNumber: {
+    complaintNumber: {
       type: String,
       required: true,
       unique: true,
@@ -9,34 +9,34 @@ const complaintSchema = new mongoose.Schema(
     assignedAssistant: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Assistant",
-      default:null,
+      default: null,
     },
-       department:{
-           type:mongoose.Schema.Types.ObjectId,
-           ref:"Department",
-           required:true
-        },
-      
+    department: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Department",
+      required: true,
+    },
+
     labId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Lab",
-      required:true
+      required: true,
     },
     studentId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Student",
-      required:true,
+      required: true,
     },
     assetId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Asset",
-      required:true,
+      required: true,
     },
 
     assignedTechnician: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Technician",
-      default:null
+      default: null,
     },
     subject: {
       type: String,
@@ -46,22 +46,16 @@ const complaintSchema = new mongoose.Schema(
       type: String,
       required: true,
     },
-    categroy: {
+    category: {
       type: String,
-       enum: [
-        "Hardware",
-        "Software",
-        "Network",
-        "Electrical",
-        "Other",
-      ],
+      enum: ["Hardware", "Software", "Network", "Electrical", "Other"],
       required: true,
     },
     priority: {
       type: String,
-           enum: ["Low", "Medium", "High", "Critical"],
+      enum: ["Low", "Medium", "High", "Critical"],
       required: true,
-      default:"Medium"
+      default: "Medium",
     },
     currentLevel: {
       type: String,
@@ -71,19 +65,19 @@ const complaintSchema = new mongoose.Schema(
     },
     assistantRemark: {
       type: String,
-      default:""
+      default: "",
     },
     technicianRemark: {
       type: String,
-    default:""
+      default: "",
     },
-    resultion: {
+    resolution: {
       type: String,
-      default:""
+      default: "",
     },
     status: {
       type: String,
-     enum: [
+      enum: [
         "Pending",
         "Assigned",
         "InProgress",
@@ -96,15 +90,14 @@ const complaintSchema = new mongoose.Schema(
     },
     escalatedAt: {
       type: Date,
-      default:null
+      default: null,
       // handle karna hai
     },
-    resolvedAt:{
-       type:Date,
-       default:null
-    // same handle karo 
-    }
-
+    resolvedAt: {
+      type: Date,
+      default: null,
+      // same handle karo
+    },
   },
   { timestamps: true }
 );

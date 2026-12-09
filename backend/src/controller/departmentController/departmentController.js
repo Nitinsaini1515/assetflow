@@ -28,9 +28,6 @@ if(!blockExist){
 });
 
 // soft remove department
-
-
-
 // get department
 // remove department
 // delete department 
