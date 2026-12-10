@@ -223,7 +223,7 @@ const assignedAsset = asyncHandler(async (req, res) => {
     .populate("assignedTo");
   return res
     .status(200)
-    .json(new apiResponse(200, "assigned labs fetched sucessfully",assets));
+    .json(new apiResponse(200, "assigned labs fetched sucessfully", assets));
 });
 
 // unssigned labs
@@ -237,12 +237,8 @@ const unssignedAsset = asyncHandler(async (req, res) => {
     .populate("assignedTo");
   return res
     .status(200)
-    .json(new apiResponse(200, "unassigned asset fetched sucessfully",assets));
+    .json(new apiResponse(200, "unassigned asset fetched sucessfully", assets));
 });
 
-
-// update asset 
+// update asset
 // asset history maintain
-
-
-

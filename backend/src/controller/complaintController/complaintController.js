@@ -3,6 +3,7 @@ import apiResponse from "../../utils/apiResponse.js";
 import { asyncHandler } from "../../utils/asyncHandler.js";
 import { Complaint } from "../../models/complaint.model.js";
 import { Student } from "../../models/student.model.js";
+import { Assistant } from "../../models/labAssistant.model.js";
 import mongoose from "mongoose";
 // update complaint
 // update compaint status
@@ -254,8 +255,7 @@ const resolveByAssistant = asyncHandler(async (req, res) => {
 
 // 3. escalateComplaint – Assistant se Technician ko forward kare.
 
-const escalateComplaintToTechnician = asyncHandler(async(req,res)=>{
-
+const escalateComplaintToTechnician = asyncHandler(async (req, res) => {
   const assistantRemark = req.body;
   const complaint = req.params.id;
   const assistant = req.user.id;
@@ -275,19 +275,119 @@ const escalateComplaintToTechnician = asyncHandler(async(req,res)=>{
   if (!complaintExist) {
     throw new apiErrors(400, "No complaint exist");
   }
-  Complaint.status = "Escalated"
-  Complaint.currentLevel = "Admin"
-  if(assistantRemark){
-    Complaint.assistantRemark = assistantRemark
+  Complaint.status = "Escalated";
+  Complaint.currentLevel = "Admin";
+  if (assistantRemark) {
+    Complaint.assistantRemark = assistantRemark;
   }
-await  Complaint.save()
-return res.status(200).json(new apiResponse(200,"Escalated"))
-})
+  await Complaint.save();
+  return res.status(200).json(new apiResponse(200, "Escalated"));
+});
 
 // solved by technician?
 
+const solvedByTechnician = asyncHandler(async (req, res) => {
+  const complaint = req.params.id;
+  const technicianId = req.user.body;
+  const { technicianRemark } = req.body;
+  if (!complaint || !technicianId || !complaint) {
+    throw new apiErrors(400, "please enter valid fields");
+  }
+  const technicianExist = await Technician.exists({ _id: technicianId });
+  if (!technicianExist) {
+    throw new apiErrors(400, "No technician exist");
+  }
+  const complaintExist = await Complaint.exists({
+    _id: complaint,
+    technicianExist,
+    currentLevel: "Technician",
+    status: "Escalated",
+  });
+  if (!complaintExist) {
+    throw new apiErrors(400, "No complaint exist");
+  }
+  Complaint.status = "Resolved";
+  if (technicianRemark) {
+    Complaint.technicianRemark = technicianRemark;
+  }
+  await Complaint.save();
+});
+
 // 4. escalateComplaint – Technician se Admin ko forward kare.
 
+const escalateToAdmin = asyncHandler(async (req, res) => {
+  const complaint = req.params._id;
+  const technician = req.user._id;
+  const admin = req.body;
+  const technicianRemark = req.body;
+  if (!complaint || !technician || !admin || !technicianRemark) {
+    throw new apiErrors(400, "fields should be valid");
+  }
+  const complaintExist = await Complaint.exists(
+    complaint,
+    { isActive: true },
+    technician
+  );
+  if (!complaintExist) {
+    throw new apiErrors(400, "No complaint exists");
+  }
+  const technicianExists = await Technician.exists(technician);
+  if (!technicianExists) {
+    throw new apiErrors(400, "No complaint exists");
+  }
+  const adminExist = await Admin.exists(admin);
+  if (!adminExist) {
+    throw new apiErrors(400, "No complaint exists");
+  }
+
+  Complaint.status = "Escalated";
+  if (technicianRemark) {
+    Complaint.technicianRemark = technicianRemark;
+  }
+  Complaint.escalatedAt = Date.now();
+  Complaint.currentLevel = "Admin";
+  Complaint.save();
+  return res
+    .status(200)
+    .json(new apiResponse(200, "Cmplaint is escalated by technician"));
+});
 
 // 5. resolveComplaint – Issue solve hone par resolution add kare.
-// 6. closeComplaint – Complaint close kare.
+const adminComplaints = asyncHandler(async (req, res) => {
+  const complaints = await Complaint.find({
+    status: "Admin",
+  });
+  if (!complaints) {
+    throw new apiErrors(400, "There is no avaliable complaint ");
+  }
+  return res
+    .status(200)
+    .json(new apiResponse(200, "Complaints fetched success fully", complaints));
+});
+
+// resolve by admin
+const resolveByAdmin = asyncHandler(async (req, res) => {
+  const resolvedComplaint = req.params._id;
+  const resolution = req.body;
+  if (!resolvedComplaint) {
+    throw new apiErrors(400, "There is no avaliable complaint ");
+  }
+  const complaintExist = await Complaint.exists({
+    resolvedComplaint,
+  });
+  if (!complaintExist) {
+    throw new apiErrors(400, "No complaint exist");
+  }
+  Complaint.status = "Resolved";
+  if (resolution) {
+    Complaint.resolution = resolution;
+  }
+  Complaint.resolvedAt = Date.now();
+  await Complaint.save();
+  return res
+    .status(200)
+    .json(new apiResponse(200, "problemd solved successfully"));
+});
+
+// ek problem pe to multiple technician assign ho skte hai so use kaise handle krege
+// isActive dale ya nhi

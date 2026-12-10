@@ -36,10 +36,11 @@ const adminSchema = new mongoose.Schema(
     phone: {
       type: Number,
       required: true,
+      maxlength :10
     },
     isActive: {
       type: Boolean,
-      required: true,
+      default :true,
     },
     department:{
        type:mongoose.Schema.Types.ObjectId,
