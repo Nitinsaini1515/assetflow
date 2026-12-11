@@ -6,7 +6,7 @@ const facultySchema = new mongoose.Schema(
       type: String,
       required: true,
     },
-      roll: {
+      role: {
       type: String,
       enum: [
         "superAdmin",
@@ -39,6 +39,7 @@ const facultySchema = new mongoose.Schema(
     },
     employeeId: {
       type: String,
+     unique :true,
       required: true,
     },
     idCardPhoto: {
@@ -46,7 +47,7 @@ const facultySchema = new mongoose.Schema(
       required: true,
     },
     isActive: {
-      type: boolean,
+      type: Boolean,
       required: true,
     },
   },

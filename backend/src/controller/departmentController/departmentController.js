@@ -27,8 +27,111 @@ if(!blockExist){
 
 });
 
-// soft remove department
-// get department
-// remove department
-// delete department 
-// soft delete deparment
+
+//  getAllDepartment 
+const getAllDepartment = asyncHandler(async (req, res) => {
+  const department = await Department.find();
+  if (!department) {
+    throw new apiErrors();
+  }
+  return res
+    .status(200)
+    .json(new apiResponse(200, "fetched successfully", department));
+});
+
+// get by id 
+
+const getSingleDepartment = asyncHandler(async (req, res) => {
+  const department = await Department.findById(req.params.id);
+  if (!department) {
+    throw new apiErrors(400,"No department exist");
+  }
+  return res
+    .status(200)
+    .json(new apiResponse(200, "fetched successfully", department));
+});
+
+
+// deactivate admin
+const deactivateDepartment = asyncHandler(async(req,res)=>{
+const {departmentCode} = req.params;
+if(!departmentCode){
+  throw new apiErrors(400,"Please enter department id")
+}
+
+const department = await Department.findOneAndUpdate(
+  {
+    departmentCode:departmentCode,
+    isActive:true,
+  }
+  ,{
+isActive:false
+  },
+  {
+    new:true
+  }
+).select("-password");
+if(!department) {
+  throw new apiErrors(400,"No department exists")
+}
+return res.status(200).json(new apiResponse(200,"department fetched successfully",department))
+})
+
+
+// activate department
+
+
+const activateDepartment = asyncHandler(async(req,res)=>{
+const {departmentCode} = req.params;
+if(!departmentCode){
+  throw new apiErrors(400,"Please enter department id")
+}
+
+const department = await Department.findOneAndUpdate(
+  {
+    departmentCode:departmentCode,
+    isActive:false,
+  }
+  ,{
+isActive:true
+  },
+  {
+    new:true
+  }
+).select("-password");
+if(!department) {
+  throw new apiErrors(400,"No department exists")
+}
+return res.status(200).json(new apiResponse(200,"department fetched successfully",department))
+})
+
+
+// get department labs
+
+const getDepartmentLabs = asyncHandler(async(req,res)=>{
+  const deparmentId = req.user.id
+  const labs = await Lab.find({
+    department:deparmentId
+  })
+  if(!labs){
+    throw new apiErrors(400,"No labs exist")
+  }
+  return res.status(200).json(200,"lab fethed successfully",labs)
+})
+
+// get department admins
+
+
+const getDepartmentAdmins = asyncHandler(async(req,res)=>{
+  const deparmentId = req.user.id
+  const admins = await Admin.find({
+    department:deparmentId
+  })
+  if(!admins){
+    throw new apiErrors(400,"No labs exist")
+  }
+  return res.status(200).json(200,"lab fethed successfully",admins)
+})
+// get department assets
+
+// get department stats

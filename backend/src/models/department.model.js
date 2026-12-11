@@ -6,6 +6,7 @@ const departmentSchema = new mongoose.Schema(
     departmentName: {
       type: String,
       required: true,
+      trim:true,
     },
     departmentCode: {
       type: String,
