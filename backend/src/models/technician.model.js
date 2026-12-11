@@ -5,15 +5,10 @@ const technicianSchema = new mongoose.Schema(
       type: String,
       required: true,
     },
-     roll: {
+     role: {
       type: String,
       enum: [
-        "superAdmin",
-        "admin",
         "technician",
-        "faculty",
-        "student",
-        "labAssistant",
       ],
       required: true,
     },

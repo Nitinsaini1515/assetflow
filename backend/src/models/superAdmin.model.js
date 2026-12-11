@@ -26,7 +26,6 @@ const superAdminSchema = new mongoose.Schema(
     password: {
       type: String,
       required: true,
-      unique: true,
     },
     phone: {
       type: Number,
@@ -34,7 +33,7 @@ const superAdminSchema = new mongoose.Schema(
     },
     isActive: {
       type: Boolean,
-      required: true,
+      default: true,
     },
   },
   {
@@ -42,4 +41,4 @@ const superAdminSchema = new mongoose.Schema(
   }
 );
 
-export const SuperAdmin = mongoose.Model("SuperAdmin",superAdminSchema)
+export const SuperAdmin = mongoose.model("SuperAdmin",superAdminSchema)
