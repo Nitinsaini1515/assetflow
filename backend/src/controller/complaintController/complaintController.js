@@ -196,92 +196,91 @@ const assignedAssistantComplaint = asyncHandler(async (req, res) => {
 });
 
 // 2. updateComplaintStatus – Assistant complaint ko InProgress kare.
-const updateComplaint = asyncHandler(async (req, res) => {
-  const complaint = req.params.id;
-  const assistant = req.user.id;
-  if (!complaint || !assistant) {
-    throw new apiErrors(400, "Enter valid details");
+const updateComplaintStatus = asyncHandler(async(req,res)=>{
+  const complaintId = req.params
+  const complaint = await Complaint.findByIdAndUpdate({
+_id:complaintId,
+assignedAssistant:req.user.id,
+status:"Assigned"
+
+
+  },{$set:{currentLevel:"LabAssistant",status:"InProgress"}},{new:true})
+
+if(!complaint){
+  throw new apiErrors(404,"no complaint exist")
+}
+return res.status(200).json(
+    new apiResponse(200, complaint, "Complaint status updated successfully")
+  );
+})
+
+
+const resolveComplaint = asyncHandler(async (req, res) => {
+  const { complaintId } = req.params;
+  const { resolution } = req.body;
+  
+
+  if (!resolution || !resolution.trim()) {
+    throw new apiErrors(400, "Resolution is required");
   }
-  const assistantExist = await Assistant.exists({ _id: assistant });
-  if (!assistantExist) {
-    throw new apiErrors(400, "No Assistant exist");
+
+  const complaint = await Complaint.findOneAndUpdate(
+    {
+      _id: complaintId,
+      assignedAssistant: req.user.id,
+      status: "InProgress"
+    },
+    {
+      $set: {
+        status: "Resolved",
+        resolution: resolution.trim(),
+        resolvedAt: new Date()
+      }
+    },
+    { new: true }
+  );
+
+  if (!complaint) {
+    throw new apiErrors(404, "Complaint not found or cannot be resolved");
   }
-  const complaintExist = await Complaint.exists({
-    _id: complaint,
-    assistantExist,
-    status: "Assigned",
-  });
-  if (!complaintExist) {
-    throw new apiErrors(400, "No complaint exist");
-  }
-  ((Complaint.status = "InProgress"),
-    (Complaint.currentLevel = "LabAssistant"));
-  await Complaint.save();
-  return res
-    .status(200)
-    .json(new apiResponse(200, "Complaint assigned successfully"));
+
+  return res.status(200).json(
+    new apiResponse(200, "Complaint resolved successfully",complaint)
+  );
 });
 
-// resolve by assistant
-const resolveByAssistant = asyncHandler(async (req, res) => {
-  const assistantRemark = req.body;
-  const complaint = req.params.id;
-  const assistant = req.user.id;
-  if (!complaint || !assistant || !assistantRemark) {
-    throw new apiErrors(400, "Enter valid details");
-  }
-  const assistantExist = await Assistant.exists({ _id: assistant });
-  if (!assistantExist) {
-    throw new apiErrors(400, "No Assistant exist");
-  }
-  const complaintExist = await Complaint.exists({
-    _id: complaint,
-    assistantExist,
-    currentLevel: "LabAssistant",
-    status: "inProgress",
-  });
-  if (!complaintExist) {
-    throw new apiErrors(400, "No complaint exist");
-  }
-  Complaint.status = "Resolved";
-  if (assistantRemark) {
-    Complaint.assistantRemark = assistantRemark;
-  }
-  await Complaint.save();
-  return res
-    .status(200)
-    .json(new apiResponse(200, "Probelm solve successfully"));
-});
+const escalateComplaint = asyncHandler(async (req, res) => {
+  const { complaintId } = req.params;
+  const { assistantRemark } = req.body;
 
-// 3. escalateComplaint – Assistant se Technician ko forward kare.
+  if (!reason || !assistantRemark.trim()) {
+    throw new apiErrors(400, "Escalation reason is required");
+  }
 
-const escalateComplaintToTechnician = asyncHandler(async (req, res) => {
-  const assistantRemark = req.body;
-  const complaint = req.params.id;
-  const assistant = req.user.id;
-  if (!complaint || !assistant || !assistantRemark) {
-    throw new apiErrors(400, "Enter valid details");
+  const complaint = await Complaint.findOneAndUpdate(
+    {
+      _id: complaintId,
+      assignedAssistant: req.user.id,
+      status: "InProgress"
+    },
+    {
+      $set: {
+        status: "Escalated",
+        currentLevel: "Technician",
+        assistantRemark: assistantRemark.trim(),
+        escalatedAt: new Date()
+      }
+    },
+    { new: true, runValidators: true }
+  );
+
+  if (!complaint) {
+    throw new apiErrors(404, "Complaint not found or cannot be escalated");
   }
-  const assistantExist = await Assistant.exists({ _id: assistant });
-  if (!assistantExist) {
-    throw new apiErrors(400, "No Assistant exist");
-  }
-  const complaintExist = await Complaint.exists({
-    _id: complaint,
-    assistantExist,
-    currentLevel: "LabAssistant",
-    status: "inProgress",
-  });
-  if (!complaintExist) {
-    throw new apiErrors(400, "No complaint exist");
-  }
-  Complaint.status = "Escalated";
-  Complaint.currentLevel = "Admin";
-  if (assistantRemark) {
-    Complaint.assistantRemark = assistantRemark;
-  }
-  await Complaint.save();
-  return res.status(200).json(new apiResponse(200, "Escalated"));
+
+  return res.status(200).json(
+    new apiResponse(200, "Complaint escalated successfully",complaint)
+  );
 });
 
 // solved by technician?

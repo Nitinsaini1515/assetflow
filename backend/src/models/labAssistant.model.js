@@ -6,7 +6,7 @@ const labAssistantSchema = new mongoose.Schema(
       type: String,
       required: true,
     },
-    roll: {
+    role: {
       type: String,
       enum: [
         "superAdmin",
