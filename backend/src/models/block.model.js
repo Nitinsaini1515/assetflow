@@ -12,13 +12,22 @@ const blockSchema = new mongoose.Schema(
       type: String,
       required: true,
       unique: true,
+      uppercase:true,
+      trim:true,
     },
     location: {
       type: String,
+      trim:true,
+      default:"",
     },
     totalFloors: {
       type: Number,
       required: true,
+      mid:[1,"Minimum should be one"],
+      validate:{
+        validator:Number.isInteger,
+        message:"Total floor sholud be a number"
+      }
     },
     isActive: {
       type: Boolean,
