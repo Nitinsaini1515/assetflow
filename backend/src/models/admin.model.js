@@ -5,38 +5,35 @@ const adminSchema = new mongoose.Schema(
     name: {
       type: String,
       required: true,
+      trim:true,
     },
     role: {
       type: String,
-        enum: [
-        "superAdmin",
-        "admin",
-        "technician",
-        "faculty",
-        "student",
-        "labAssistant"
-    ],
+        enum: ["admin"],
       required: true,
+      default:"admin"
     },
     adminId: {
       type: String,
       required: true,
       unique:true,
+      trim:true,
     },
     email: {
       type: String,
       required: true,
       unique:true,
+      lowercase:true,
+      trim:true,
     },
     password: {
       type: String,
-      required: true,
-      unique:true,
+      required:true,
     },
     phone: {
-      type: Number,
+      type: string,
       required: true,
-      maxlength :10
+      match:[/^[0-9]{10}$/, ,"Please enter a valid phone number"]
     },
     isActive: {
       type: Boolean,

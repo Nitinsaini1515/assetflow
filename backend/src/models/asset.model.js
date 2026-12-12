@@ -28,17 +28,20 @@ const assetSchema = new mongoose.Schema(
     description: {
       type: String,
       default: "",
+      trim:true,
     },
 
     assetCode: {
       type: String,
       required: true,
       unique: true,
+     trim:true,
     },
 
     pcNumber: {
       type: String,
       default: null,
+       trim:true,
     },
 
     labId: {
@@ -55,7 +58,7 @@ const assetSchema = new mongoose.Schema(
 
     assignedToModel: {
       type: String,
-      enum: ["labAssistant", "Faculty", "Admin"],
+      enum: ["Assistant", "Faculty", "Admin"],
       default: null,
     },
 
@@ -79,9 +82,10 @@ const assetSchema = new mongoose.Schema(
     location: {
       type: String,
       default: "",
+       trim:true,
     },
     isActive:{
-      type:bool,
+      type:Boolean,
       default:true,
     }
   },
