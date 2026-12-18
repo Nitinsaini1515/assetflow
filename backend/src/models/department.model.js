@@ -12,6 +12,8 @@ const departmentSchema = new mongoose.Schema(
       type: String,
       required: true,
       unique: true,
+      trim:true,
+      uppercase:true,
     },
     blockId: {
       type: mongoose.Schema.Types.ObjectId,

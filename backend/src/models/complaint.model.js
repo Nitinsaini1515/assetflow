@@ -5,6 +5,7 @@ const complaintSchema = new mongoose.Schema(
       type: String,
       required: true,
       unique: true,
+      trim:true,
     },
     assignedAssistant: {
       type: mongoose.Schema.Types.ObjectId,
@@ -41,10 +42,12 @@ const complaintSchema = new mongoose.Schema(
     subject: {
       type: String,
       required: true,
+      trim:true,
     },
     description: {
       type: String,
       required: true,
+      trim:true,
     },
     category: {
       type: String,
@@ -91,13 +94,16 @@ const complaintSchema = new mongoose.Schema(
     escalatedAt: {
       type: Date,
       default: null,
-      // handle karna hai
     },
     resolvedAt: {
       type: Date,
       default: null,
-      // same handle karo
+     
     },
+    isActive:{
+      type:Boolean,
+      defaut:true,
+    }
   },
   { timestamps: true }
 );

@@ -4,61 +4,45 @@ import { asyncHandler } from "../../utils/asyncHandler.js";
 import { Complaint } from "../../models/complaint.model.js";
 import { Student } from "../../models/student.model.js";
 import { Assistant } from "../../models/labAssistant.model.js";
-import mongoose from "mongoose";
-// update complaint
-// update compaint status
-// assign complaint
-// create complaint
+import mongoose, { mongo } from "mongoose";
+
 const createComplaint = asyncHandler(async (req, res) => {
-  const {
-    department,
-    studentId,
-    labId,
-    assetId,
-    subject,
-    assignedAssistant,
-    description,
-    category,
-    priority,
-  } = req.body;
+  const { labId, assetId, subject, description, category, priority } = req.body;
 
   if (
-    !department ||
+    !assetId ||
     !description ||
     !category ||
     !priority ||
     !subject ||
-    !assetId ||
-    !assignedAssistant ||
-    !studentId ||
     !labId
   ) {
     throw new apiErrors(400, "Please enter valid fields");
   }
 
-  const validation = [department, labId, assetId, studentId, assignedAssistant];
-  for (const id of validation) {
-    if (!mongoose.Schema.Types.isValid(id)) {
-      throw new apiErrors(400, `the ${id} is not valid`);
-    }
+  if (
+    !mongoose.Types.ObjectId.isValid(assetId) ||
+    !mongoose.Types.ObjectId.isValid(labId)
+  ) {
+    throw new apiErrors(400, "enter valid id");
   }
-  const studentExists = await Student.exists({ _id: studentId });
+
+  const studentExists = await Student.exists({
+    _id: req.user._id,
+    isActive: true,
+  });
   if (!studentExists) {
     throw new apiErrors(400, "No such student Exist");
   }
-  const labExists = await Lab.exists({ _id: labId });
+
+  const labExists = await Lab.findOne({ _id: labId, isActive: true }).select(
+    "department"
+  );
   if (!labExists) {
     throw new apiErrors(400, "No such student Exist");
   }
 
-  const assignedAssistantExsist = await Assistant.exists({
-    _id: assignedAssistant,
-  });
-  if (!assignedAssistantExsist) {
-    throw new apiErrors(400, "There is no assistant");
-  }
-
-  const assetExist = await Student.exists({
+  const assetExist = await Assest.exists({
     _id: assetId,
     isActive: true,
     labId: labId,
@@ -67,17 +51,27 @@ const createComplaint = asyncHandler(async (req, res) => {
   if (!assetExist) {
     throw new apiErrors(400, "No such asset Exist");
   }
+  const assistantId = labExists.assignedAssistant || null;
+
+  if (assistantId) {
+    const assistantExists = await Assistant.exists({
+      _id: assistantId,
+      isActive: true,
+    });
 
   const complaint = await Complaint.create({
-    department,
-    studentId,
-    labId,
+    complaintNumber:`CMP-${randomUUID}`,
+    department:labExists.department,
+    studentId:req.urer._id,
+    labId:labExists,
     assetId,
     subject,
     description,
     category,
-    assignedAssistant,
+    assignedAssistant:assistantId,
     priority: priority || "Medium",
+    currentLevel :"Assistant",
+    status:assistantId?"Assigned":"Pending",
   });
   return res
     .status(200)
@@ -97,7 +91,22 @@ const getAllCompalints = asyncHandler(async (req, res) => {
 // get compalin by id
 
 const getCompalintById = asyncHandler(async (req, res) => {
-  const complaints = await Complaint.findById(req.params._id);
+  const {id} = req.params
+  if(!mongoose.Types.ObjectId.isValid(id)){
+    throw new apiErrors(404,"the id is not valid")
+  }
+
+  const filter ={
+    isActive:true,
+    _id:id,
+  }
+
+
+  if(req.user.role ==="Admin"){
+    filter.department = req.user.department
+  }
+
+  const complaints = await Complaint.findOne(filter);
   if (!complaints) {
     throw new apiErrors(400, "There is error in fetching of complaint");
   }
@@ -120,9 +129,14 @@ const getMyComplaints = asyncHandler(async (req, res) => {
 
 //pending complaints
 const pendingComplaints = asyncHandler(async (req, res) => {
-  const complaints = await Complaint.find({
-    status: pending,
-  });
+const filter={
+  status:"Pending",
+  isActive:true,
+}
+if(req.user.role=="Admin"){
+  filter.department = req.user.department
+}
+  const complaints = await Complaint.find(filter);
   if (!complaints) {
     throw new apiErrors(400, "no complaint exist");
   }
@@ -137,6 +151,7 @@ const myPendingComplaints = asyncHandler(async (req, res) => {
   const complaints = await Complaint.find({
     status: pending,
     studentId,
+    isActive:true,
   });
   if (!complaints) {
     throw new apiErrors(400, "no complaint exist");
@@ -149,12 +164,13 @@ const myPendingComplaints = asyncHandler(async (req, res) => {
 // soft delete ,
 const softDeleteComplaint = asyncHandler(async (req, res) => {
   const { delComplaint } = req.params.id;
-  if (!delComplaint) {
-    throw new apiErrors(401, "There are an error of deleting the Block");
+  if (!mongoose.Types.ObjectId.isValid(delComplaint)) {
+    throw new apiErrors(401, "There are an error of fetching the complaint");
   }
   const complaint = await Complaint.getByIdAndUpdate(
-    delComplaint,
-    { isActive: false },
+    {_id:delComplaint,
+    isActive:true},
+    {$set:{ isActive: false} },
     { new: true }
   );
   return res.status(200).json(new apiResponse(200, "Deleted successfully", {}));
@@ -163,8 +179,8 @@ const softDeleteComplaint = asyncHandler(async (req, res) => {
 // delete proper
 const deleteCompaint = asyncHandler(async (req, res) => {
   const { delComplaint } = req.params.id;
-  if (!delComplaint) {
-    throw new apiErrors(401, "There are an error of deleting the Block");
+  if (!mongoose.Types.ObjectId.isValid(delComplaint)) {
+    throw new apiErrors(401, "There are an error of fetching the complaint");
   }
   const complaint = await Complaint.findByIdAndDelete(delComplaint);
   if (!complaint) {
@@ -196,29 +212,40 @@ const assignedAssistantComplaint = asyncHandler(async (req, res) => {
 });
 
 // 2. updateComplaintStatus – Assistant complaint ko InProgress kare.
-const updateComplaintStatus = asyncHandler(async(req,res)=>{
-  const complaintId = req.params
-  const complaint = await Complaint.findByIdAndUpdate({
-_id:complaintId,
-assignedAssistant:req.user.id,
-status:"Assigned"
-
-
-  },{$set:{currentLevel:"LabAssistant",status:"InProgress"}},{new:true})
-
-if(!complaint){
-  throw new apiErrors(404,"no complaint exist")
-}
-return res.status(200).json(
-    new apiResponse(200, complaint, "Complaint status updated successfully")
+const updateComplaintStatus = asyncHandler(async (req, res) => {
+  const {complaintId} = req.params;
+   if (!mongoose.Types.ObjectId.isValid(delComplaint)) {
+    throw new apiErrors(401, "There are an error of fetching the complaint");
+  }
+  const complaint = await Complaint.findByIdAndUpdate(
+    {
+      _id: complaintId,
+      assignedAssistant: req.user.id,
+      status: "Assigned",
+      currentLevel:"LabAssistant",
+      isActive:true,
+    },
+    { $set: { currentLevel: "LabAssistant", status: "InProgress" } },
+    { new: true }
   );
-})
 
+  if (!complaint) {
+    throw new apiErrors(404, "no complaint exist");
+  }
+  return res
+    .status(200)
+    .json(
+      new apiResponse(200, complaint, "Complaint status updated successfully")
+    );
+});
 
 const resolveComplaint = asyncHandler(async (req, res) => {
   const { complaintId } = req.params;
   const { resolution } = req.body;
-  
+
+  if (!mongoose.Types.ObjectId.isValid(complaintId)) {
+    throw new apiErrors(400, "Invalid complaint ID");
+  }
 
   if (!resolution || !resolution.trim()) {
     throw new apiErrors(400, "Resolution is required");
@@ -228,14 +255,16 @@ const resolveComplaint = asyncHandler(async (req, res) => {
     {
       _id: complaintId,
       assignedAssistant: req.user.id,
-      status: "InProgress"
+      status: "InProgress",
+      currentLevel:"LabAssistant",
+      isActive:true,
     },
     {
       $set: {
         status: "Resolved",
         resolution: resolution.trim(),
-        resolvedAt: new Date()
-      }
+        resolvedAt: new Date(),
+      },
     },
     { new: true }
   );
@@ -244,32 +273,38 @@ const resolveComplaint = asyncHandler(async (req, res) => {
     throw new apiErrors(404, "Complaint not found or cannot be resolved");
   }
 
-  return res.status(200).json(
-    new apiResponse(200, "Complaint resolved successfully",complaint)
-  );
+  return res
+    .status(200)
+    .json(new apiResponse(200, "Complaint resolved successfully", complaint));
 });
 
 const escalateComplaint = asyncHandler(async (req, res) => {
   const { complaintId } = req.params;
   const { assistantRemark } = req.body;
 
-  if (!reason || !assistantRemark.trim()) {
-    throw new apiErrors(400, "Escalation reason is required");
+   if (!mongoose.Types.ObjectId.isValid(complaintId)) {
+    throw new apiErrors(400, "Invalid complaint ID");
   }
 
+  if (!assistantRemark || !assistantRemark.trim()) {
+    throw new apiErrors(400, "Escalation reason is required");
+  }
+  
   const complaint = await Complaint.findOneAndUpdate(
     {
       _id: complaintId,
       assignedAssistant: req.user.id,
-      status: "InProgress"
+      status: "InProgress",
+      isActive:true,
+      currentLevel:"LabAssistant"
     },
     {
       $set: {
         status: "Escalated",
         currentLevel: "Technician",
         assistantRemark: assistantRemark.trim(),
-        escalatedAt: new Date()
-      }
+        escalatedAt: new Date(),
+      },
     },
     { new: true, runValidators: true }
   );
@@ -278,115 +313,142 @@ const escalateComplaint = asyncHandler(async (req, res) => {
     throw new apiErrors(404, "Complaint not found or cannot be escalated");
   }
 
-  return res.status(200).json(
-    new apiResponse(200, "Complaint escalated successfully",complaint)
-  );
+  return res
+    .status(200)
+    .json(new apiResponse(200, "Complaint escalated successfully", complaint));
 });
 
 // solved by technician?
+const technicianComplaints = asyncHandler(async(req,res)=>{
+    const { complaintId } = req.params;
+  const { technicianId } = req.body;
 
-const solvedByTechnician = asyncHandler(async (req, res) => {
-  const complaint = req.params.id;
-  const technicianId = req.user.body;
-  const { technicianRemark } = req.body;
-  if (!complaint || !technicianId || !complaint) {
-    throw new apiErrors(400, "please enter valid fields");
+  if (
+    !mongoose.Types.ObjectId.isValid(complaintId) ||
+    !mongoose.Types.ObjectId.isValid(technicianId)
+  ) {
+    throw new apiErrors(400, "Invalid complaint or technician ID");
   }
-  const technicianExist = await Technician.exists({ _id: technicianId });
-  if (!technicianExist) {
-    throw new apiErrors(400, "No technician exist");
-  }
-  const complaintExist = await Complaint.exists({
-    _id: complaint,
-    technicianExist,
-    currentLevel: "Technician",
-    status: "Escalated",
+
+  const technicianExists = await Technician.exists({
+    _id: technicianId,
+    department: req.user.department,
+    isActive: true,
   });
-  if (!complaintExist) {
-    throw new apiErrors(400, "No complaint exist");
+    if (!technicianExists) {
+    throw new apiErrors(404, "Technician not found in your department");
   }
-  Complaint.status = "Resolved";
-  if (technicianRemark) {
-    Complaint.technicianRemark = technicianRemark;
-  }
-  await Complaint.save();
-});
+ const complaint = await Complaint.findOneAndUpdate(
+    {
+      _id: complaintId,
+      department: req.user.department,
+      currentLevel: "Technician",
+      status: "Escalated",
+      assignedTechnician: null,
+      isActive: true,
+    },
+   {
+      $set: {
+        assignedTechnician: technicianId,
+     }  ,
+    $push: {
+        technicianHistory: {
+          technician: technicianId,
+          assignedAt: new Date(),
+          action: "Assigned",
+        },
+      },
+    },
 
-// 4. escalateComplaint – Technician se Admin ko forward kare.
+     {
+      new: true,
 
-const escalateToAdmin = asyncHandler(async (req, res) => {
-  const complaint = req.params._id;
-  const technician = req.user._id;
-  const admin = req.body;
-  const technicianRemark = req.body;
-  if (!complaint || !technician || !admin || !technicianRemark) {
-    throw new apiErrors(400, "fields should be valid");
+     }
+  )
+  if (!complaint) {
+    throw new apiErrors(409, "Complaint unavailable for technician assignment");
   }
-  const complaintExist = await Complaint.exists(
-    complaint,
-    { isActive: true },
-    technician
+
+  return res.status(200).json(
+    new apiResponse(200, "Technician assigned successfully", complaint)
   );
-  if (!complaintExist) {
-    throw new apiErrors(400, "No complaint exists");
-  }
-  const technicianExists = await Technician.exists(technician);
-  if (!technicianExists) {
-    throw new apiErrors(400, "No complaint exists");
-  }
-  const adminExist = await Admin.exists(admin);
-  if (!adminExist) {
-    throw new apiErrors(400, "No complaint exists");
-  }
+})
+// technician get assigned complaints
+const getTechnicianComplaints = asyncHandler(async(req,res)=>{
 
-  Complaint.status = "Escalated";
-  if (technicianRemark) {
-    Complaint.technicianRemark = technicianRemark;
-  }
-  Complaint.escalatedAt = Date.now();
-  Complaint.currentLevel = "Admin";
-  Complaint.save();
-  return res
-    .status(200)
-    .json(new apiResponse(200, "Cmplaint is escalated by technician"));
-});
+})
+// technician resolve complaint
 
-// 5. resolveComplaint – Issue solve hone par resolution add kare.
-const adminComplaints = asyncHandler(async (req, res) => {
-  const complaints = await Complaint.find({
-    status: "Admin",
-  });
-  if (!complaints) {
-    throw new apiErrors(400, "There is no avaliable complaint ");
-  }
-  return res
-    .status(200)
-    .json(new apiResponse(200, "Complaints fetched success fully", complaints));
-});
+const technicianResolveComplaint =  asyncHandler(async(req,res)=>{
 
-// resolve by admin
+})
+// technician escalate complaint 
+const technicianEscalatecomplaint =  asyncHandler(async(req,res)=>{
+
+})
+
+// admin resolve complaint 
 const resolveByAdmin = asyncHandler(async (req, res) => {
-  const resolvedComplaint = req.params._id;
-  const resolution = req.body;
-  if (!resolvedComplaint) {
-    throw new apiErrors(400, "There is no avaliable complaint ");
+  const { complaintId } = req.params;
+  const { resolution } = req.body;
+
+  if (!mongoose.Types.ObjectId.isValid(complaintId)) {
+    throw new apiErrors(400, "Invalid complaint ID");
   }
-  const complaintExist = await Complaint.exists({
-    resolvedComplaint,
-  });
-  if (!complaintExist) {
-    throw new apiErrors(400, "No complaint exist");
+
+  if (!resolution || !resolution.trim()) {
+    throw new apiErrors(400, "Resolution is required");
   }
-  Complaint.status = "Resolved";
-  if (resolution) {
-    Complaint.resolution = resolution;
+
+  const complaint = await Complaint.findOneAndUpdate(
+    {
+      _id: complaintId,
+      department: req.user.department,
+      currentLevel: "Admin",
+      status: "Escalated",
+      isActive: true,
+    },
+    {
+      $set: {
+        status: "Resolved",
+        resolution: resolution.trim(),
+        resolvedAt: new Date(),
+      },
+    },
+    {
+      new: true,
+      runValidators: true,
+    }
+  );
+
+  if (!complaint) {
+    throw new apiErrors(404, "Complaint not found or cannot be resolved");
   }
-  Complaint.resolvedAt = Date.now();
-  await Complaint.save();
-  return res
-    .status(200)
-    .json(new apiResponse(200, "problemd solved successfully"));
+
+  return res.status(200).json(
+    new apiResponse(200, "Complaint resolved by Admin", complaint)
+  );
 });
 
-// ek problem pe to multiple technician assign ho skte hai so use kaise handle krege
-// isActive dale ya nhi
+
+
+export {
+  createComplaint,
+  getAllCompalints,
+  getCompalintById,
+  getMyComplaints,
+  pendingComplaints,
+  myPendingComplaints,
+  softDeleteComplaint,
+  deleteCompaint,
+  assignedAssistantComplaint,
+  updateComplaintStatus,
+  resolveComplaint,
+  escalateComplaint,
+  technicianComplaints,
+  getTechnicianComplaints,
+  technicianResolveComplaint,
+  technicianEscalatecomplaint,
+  resolveByAdmin,
+  resolveByAdmin
+}
