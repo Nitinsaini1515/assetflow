@@ -1,10 +1,18 @@
+
+import mongoose from "mongoose";
+import { randomUUID } from "crypto";
+
+import { Complaint } from "../../models/complaint.model.js";
+import { Student } from "../../models/student.model.js";
+import { Lab } from "../../models/lab.model.js";
+import { Asset } from "../../models/asset.model.js";
+import { Assistant } from "../../models/labAssistant.model.js";
+import { Technician } from "../../models/technician.model.js";
+
 import apiErrors from "../../utils/apiErrors.js";
 import apiResponse from "../../utils/apiResponse.js";
 import { asyncHandler } from "../../utils/asyncHandler.js";
-import { Complaint } from "../../models/complaint.model.js";
-import { Student } from "../../models/student.model.js";
-import { Assistant } from "../../models/labAssistant.model.js";
-import mongoose, { mongo } from "mongoose";
+
 
 const createComplaint = asyncHandler(async (req, res) => {
   const { labId, assetId, subject, description, category, priority } = req.body;
