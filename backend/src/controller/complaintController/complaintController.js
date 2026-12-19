@@ -14,6 +14,24 @@ import apiResponse from "../../utils/apiResponse.js";
 import { asyncHandler } from "../../utils/asyncHandler.js";
 
 
+const paggination=(query)=>{
+  const page = Math.max(1,parseInt(query.page)||10)
+  const limit = Math.min(100,Math.max(1,parseInt(query.limit)||10));
+  const skip = (page-1)*limit;
+  return {
+    page,limit,skip
+  }
+}
+
+const complaintPopulate=[
+  {path:"studentId",select:"name, email"}, 
+  { path: "department", select: "departmentName" },
+  { path: "labId", select: "labName labNumber" },
+  { path: "assetId", select: "assetName assetCode condition" },
+  { path: "assignedAssistant", select: "name email" },
+  { path: "assignedTechnician", select: "name email" },
+
+]
 const createComplaint = asyncHandler(async (req, res) => {
   const { labId, assetId, subject, description, category, priority } = req.body;
 
@@ -44,13 +62,13 @@ const createComplaint = asyncHandler(async (req, res) => {
   }
 
   const labExists = await Lab.findOne({ _id: labId, isActive: true }).select(
-    "department"
+    "department assignedAssistant "
   );
   if (!labExists) {
     throw new apiErrors(400, "No such student Exist");
   }
 
-  const assetExist = await Assest.exists({
+  const assetExist = await Asset.exists({
     _id: assetId,
     isActive: true,
     labId: labId,
@@ -59,16 +77,21 @@ const createComplaint = asyncHandler(async (req, res) => {
   if (!assetExist) {
     throw new apiErrors(400, "No such asset Exist");
   }
-  const assistantId = labExists.assignedAssistant || null;
+  let assistantId = labExists.assignedAssistant || null;
 
   if (assistantId) {
     const assistantExists = await Assistant.exists({
       _id: assistantId,
       isActive: true,
-    });
 
+    }
+  );
+   if (!assistantExists) {
+      assistantId = null;
+    }
+  }
   const complaint = await Complaint.create({
-    complaintNumber:`CMP-${randomUUID}`,
+    complaintNumber:`CMP-${randomUUID()}`,
     department:labExists.department,
     studentId:req.urer._id,
     labId:labExists,
@@ -84,55 +107,86 @@ const createComplaint = asyncHandler(async (req, res) => {
   return res
     .status(200)
     .json(new apiResponse(200, "Complaint is created successfully", complaint));
-});
+})
 
 // get all complain
 const getAllCompalints = asyncHandler(async (req, res) => {
-  const complaints = await Complaint.find();
-  if (!complaints) {
-    throw new apiErrors(400, "There is error in fetching of complaint");
-  }
-  return res
-    .status()
-    .json(new apiResponse(200, "complaint fetched successfully", complaints));
-});
+//  const {id} = req.params
+const {page,limit,skip} = paggination(req.query)
+const filter={
+  isActive:true
+}
+if(req.user.role=="admin"){
+  filter.department = req.user.department
+}
+ const [complaint,total] =await Promise.all([
+  Complaint.find(filter).populate(complaintPopulate).skip(skip).limit(limit).lean().sort({createdAt:-1}),
+
+  Complaint.countDocument(filter)
+ ])
+
+   return res.status(200).json(
+    new apiResponse(200, "Complaints fetched successfully", {
+      complaints,
+      pagination: {
+        total,
+        page,
+        limit,
+        totalPages: Math.ceil(total / limit),
+      },
+    })
+  );
+})
 // get compalin by id
 
 const getCompalintById = asyncHandler(async (req, res) => {
   const {id} = req.params
+  const filter ={
+    _id:id,
+    isActive:true
+  }
   if(!mongoose.Types.ObjectId.isValid(id)){
     throw new apiErrors(404,"the id is not valid")
   }
-
-  const filter ={
-    isActive:true,
-    _id:id,
-  }
-
 
   if(req.user.role ==="Admin"){
     filter.department = req.user.department
   }
 
-  const complaints = await Complaint.findOne(filter);
+  const complaints = await Complaint.findOne(filter).populate(complaintPopulate).lean();
   if (!complaints) {
     throw new apiErrors(400, "There is error in fetching of complaint");
   }
   return res
     .status()
     .json(new apiResponse(200, "complaint fetched successfully", complaints));
-});
+})
 // get my complaints
 
 const getMyComplaints = asyncHandler(async (req, res) => {
+  const {page,limit,skip} = paggination(req.query)
+
   const studentId = req.user.id;
-  const complaints = await Complaint.find({ studentId });
+  const filter ={
+    studentId:studentId,
+    isActive:true,
+  }
+  
+  const [complaints,totalComplaints] = await Promise.all([
+    Complaint.find(filter).populate(complaintPopulate).sort({createdAt:-1}).lean().skip(skip).limit(limit),
+    Complaint.countDocument(filter)
+  ])
   if (!complaints) {
     throw new apiErrors(400, "no complaint exist");
   }
-  return res
-    .status(200)
-    .json(new apiResponse(200, "complaint fetched successfully", complaints));
+ return res.status(200).json(
+    new apiResponse(200, "Your complaints fetched successfully", {
+      complaints,
+      total,
+      page,
+      limit,
+    })
+  );
 });
 
 //pending complaints
@@ -144,7 +198,10 @@ const filter={
 if(req.user.role=="Admin"){
   filter.department = req.user.department
 }
-  const complaints = await Complaint.find(filter);
+  const complaints = await Complaint.find(filter) .populate(complaintPopulate)
+    .sort({ createdAt: -1 })
+    .lean();
+;
   if (!complaints) {
     throw new apiErrors(400, "no complaint exist");
   }
@@ -155,12 +212,11 @@ if(req.user.role=="Admin"){
 
 // my pending compalints
 const myPendingComplaints = asyncHandler(async (req, res) => {
-  const studentId = req.user.id;
-  const complaints = await Complaint.find({
-    status: pending,
-    studentId,
-    isActive:true,
-  });
+  const studentId = req.user._id;
+
+  const complaints = await Complaint.find(
+ studentId
+  ).populate(complaintPopulate).lean().sort({createdAt:-1}).lean();
   if (!complaints) {
     throw new apiErrors(400, "no complaint exist");
   }
@@ -180,7 +236,7 @@ const softDeleteComplaint = asyncHandler(async (req, res) => {
     isActive:true},
     {$set:{ isActive: false} },
     { new: true }
-  );
+  ).select("complaintNumber isActive");;
   return res.status(200).json(new apiResponse(200, "Deleted successfully", {}));
 });
 
@@ -190,7 +246,7 @@ const deleteCompaint = asyncHandler(async (req, res) => {
   if (!mongoose.Types.ObjectId.isValid(delComplaint)) {
     throw new apiErrors(401, "There are an error of fetching the complaint");
   }
-  const complaint = await Complaint.findByIdAndDelete(delComplaint);
+  const complaint = await Complaint.findByIdAndDelete(delComplaint) .select("complaintNumber");;
   if (!complaint) {
     throw new apiErrors(401, "There are an error of deleting the complaint");
   }
@@ -202,12 +258,23 @@ const deleteCompaint = asyncHandler(async (req, res) => {
 // get assistant assigned complaints
 
 const assignedAssistantComplaint = asyncHandler(async (req, res) => {
-  const assistantId = req.user.id;
-  const assistantExist = await Assistant.exists({ _id: assistantId });
-  if (!assistantExist) {
-    throw new apiErrors(400, "No Assistant exist");
-  }
-  const complaints = await Complaint.find({ assignedAssistant: assistantId });
+   const { page, limit, skip } = getPagination(req.query);
+  const assistantId = req.user._id;
+ const filter ={
+  assistantId:assistantId,
+  isActive:true,
+ }
+ const [complaints,total] = await Promise.all([
+     Complaint.find(filter)
+      .populate(complaintPopulate)
+      .sort({ createdAt: -1 })
+      .skip(skip)
+      .limit(limit)
+      .lean(),
+
+    Complaint.countDocuments(filter),
+ ])
+
   if (!complaints) {
     throw new apiErrors(
       400,
@@ -216,7 +283,12 @@ const assignedAssistantComplaint = asyncHandler(async (req, res) => {
   }
   return res
     .status(200)
-    .json(new apiResponse(200, "complaints fetched successfully", complaints));
+    .json(new apiResponse(200, "complaints fetched successfully",  {
+      complaints,
+      total,
+      page,
+      limit,
+    }));
 });
 
 // 2. updateComplaintStatus – Assistant complaint ko InProgress kare.
@@ -234,7 +306,7 @@ const updateComplaintStatus = asyncHandler(async (req, res) => {
       isActive:true,
     },
     { $set: { currentLevel: "LabAssistant", status: "InProgress" } },
-    { new: true }
+    { new: true ,runValidators:True}
   );
 
   if (!complaint) {
@@ -383,16 +455,113 @@ const technicianComplaints = asyncHandler(async(req,res)=>{
 })
 // technician get assigned complaints
 const getTechnicianComplaints = asyncHandler(async(req,res)=>{
-
+const complaint = await Complaint.find({
+  assignedTechnician :req.user._id,
+  currentLevel :"Technician",
+  isActive:true,
+}).populate(complaintPopulate)
+    .sort({ createdAt: -1 })
+    .lean();
+return res.status(200).json(
+    new apiResponse(200, "Technician complaints fetched successfully", complaint)
+  );
 })
 // technician resolve complaint
 
 const technicianResolveComplaint =  asyncHandler(async(req,res)=>{
+const {complaintId} = req.params;
+const {technicianResolution}= req.body;
+ if (!mongoose.Types.ObjectId.isValid(complaintId)) {
+    throw new apiErrors(400, "Invalid complaint ID");
+  }
 
+  if (!technicianResolution || !technicianResolution.trim()) {
+    throw new apiErrors(400, "Technician remark is required");
+  }
+
+  const now = Date.now()
+
+  const complaint = await Complaint.findOneAndUpdate({
+_id:complaintId,
+assignedTechnician:req.user._id,
+currentLevel:"Techinician",
+status:"Escalated",
+isActive:true,
+  },{
+ 
+ $set:{   status: "Resolved",
+        resolution: technicianResolution.trim(),
+        resolvedAt: now,
+   assignedTechnician: null,
+   "technicianHistory.$[entry].technician": requser._id,
+    "technicianHistory.$[entry].completedAt": now,
+        "technicianHistory.$[entry].action": "Resolved",
+        "technicianHistory.$[entry].Resolution": technicianResolution.trim(),
+ },
+ 
+  },{
+    new:true,
+    runValidators:true,
+     arrayFilters: [
+        {
+          "entry.technician": req.user._id,
+          "entry.completedAt": now,
+        },
+      ],
+  })
+  return res.status(200).json(new apiResponse(200,"complaint resolved successfully",complaint))
 })
 // technician escalate complaint 
 const technicianEscalatecomplaint =  asyncHandler(async(req,res)=>{
+const {complaintId} = rea.params
+const {technicianRemark} = req.body;
+if (!mongoose.Types.ObjectId.isValid(complaintId)) {
+    throw new apiErrors(400, "Invalid complaint ID");
+  }
 
+  if (!technicianRemark || !technicianRemark.trim()) {
+    throw new apiErrors(400, "Technician remark is required");
+  }
+
+  const now = new Date();
+
+  const complaint = await Complaint.findOneAndUpdate(
+    {
+      _id: complaintId,
+      assignedTechnician: req.user._id,
+      currentLevel: "Technician",
+      status: "Escalated",
+      isActive: true,
+    },
+    {
+      $set: {
+        status: "Resolved",
+        technicianRemark: technicianRemark.trim(),
+        resolution: technicianRemark.trim(),
+        resolvedAt: now,
+        assignedTechnician: null,
+        "technicianHistory.$[entry].action": "Escalate",
+        "technicianHistory.$[entry].remark": technicianRemark.trim(),
+      },
+    },
+    {
+      new: true,
+      runValidators: true,
+      arrayFilters: [
+        {
+          "entry.technician": req.user._id,
+          "entry.completedAt": null,
+        },
+      ],
+    }
+  );
+    if (!complaint) {
+    throw new apiErrors(404, "Complaint not found or cannot be resolved");
+  }
+
+  return res.status(200).json(
+    new apiResponse(200, "Complaint resolved by technician", complaint)
+  );
 })
 
 // admin resolve complaint 
