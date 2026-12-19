@@ -4,41 +4,41 @@ const studentSchema = new mongoose.Schema(
     name: {
       type: String,
       required: true,
+      trim:true,
+
     },
     role: {
       type: String,
       enum: [
-        "superAdmin",
-        "admin",
-        "technician",
-        "faculty",
         "student",
-        "labAssistant",
       ],
+      default:"student",
       required: true,
     },
     rollNumber: {
       type: String,
       required: true,
       unique: true,
+      trim:true,
+      uppercase:true
     },
     collegeEmail: {
       type: String,
       required: true,
       lowercase: true,
       unique: true,
+      trim:true,
       match: /^[a-zA-Z0-9._%+-]+@college-domain\.com$/,
     },
     passWord: {
       type: String,
       unique: true,
       required: true,
-      match: /^(?=.*[!@#$%^&*])(?=.*[A-Za-z])(?=.*\d).+$/,
-      maxlength: 15,
     },
     profilePic: {
       type: string,
-      required: true,
+    tirm:true,
+    defaut:""
     },
 
   department:{
@@ -49,6 +49,7 @@ const studentSchema = new mongoose.Schema(
     course: {
       type: String,
       required: true,
+      trim:true,
       Enum: [
         "BTech",
         "MTech",
@@ -64,7 +65,7 @@ const studentSchema = new mongoose.Schema(
     year: {
       type: Number,
       required: true,
-      enum: ["1st", "2nd", "3rd", "4th"],
+      enum: [1,2,3,4],
     },
     semester: {
       type: Number,

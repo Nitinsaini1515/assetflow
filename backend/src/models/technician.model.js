@@ -4,6 +4,7 @@ const technicianSchema = new mongoose.Schema(
     name: {
       type: String,
       required: true,
+      trim:true,
     },
      role: {
       type: String,
@@ -17,20 +18,22 @@ const technicianSchema = new mongoose.Schema(
       required: true,
       lowercase: true,
       unique: true,
+      trim:true,
     },
     passWord: {
       type: String,
-      unique: true,
       required: true,
-     maxlength:15
+   select:false
     },
     profilePic: {
       type: string,
-      required: true,
+     default:"",
+     trim:true,
     },
     idCardphoto:{
       type: string,
       required: true,
+      trim:true,
     },
     isActive: {
       type: Boolean,
@@ -44,6 +47,9 @@ const technicianSchema = new mongoose.Schema(
     employeeId:{
       type: string,
       required: true,
+      unique:true,
+      trim:true,
+      uppercase:true,
     },
 
   },
