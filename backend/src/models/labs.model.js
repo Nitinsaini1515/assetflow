@@ -3,9 +3,12 @@ const labSchema =  new mongoose.Schema({
   labName:{
     type:String,
     required:true,
+    trim:true,
   },
   labNumber:{
-    type:Number,
+    type:String,
+    trim:true,
+    uppercase:true,
     required:true,
   },
   department:{
@@ -31,4 +34,16 @@ const labSchema =  new mongoose.Schema({
   }
 }
 ,{timestamps:true})
+// Department-wise lab lookup
+labSchema.index({ department: 1, isActive: 1 });
+
+// Assistant-wise lab lookup
+labSchema.index({ assignedAssistant: 1, isActive: 1 });
+
+// Lab number uniqueness within a department
+labSchema.index(
+  { department: 1, labNumber: 1 },
+  { unique: true }
+);
+
 export const Lab = mongoose.model("Lab",labSchema)

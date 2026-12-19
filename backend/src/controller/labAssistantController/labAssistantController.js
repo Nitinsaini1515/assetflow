@@ -5,6 +5,7 @@ import asyncHandler from "../../utils/asyncHandler";
 import { Department } from "../../models/department.model";
 import { Lab } from "../../models/labs.model";
 import { Complaint } from "../../models/complaint.model";
+import bcrypt from "bcrypt"
 
 const addLabAssistant = asyncHandler(async (req, res) => {
   const {
@@ -19,10 +20,10 @@ const addLabAssistant = asyncHandler(async (req, res) => {
   } = req.body;
 
   if (
-    name ||
+   !name?.trim()||
     !department ||
     !assignedLab ||
-    !email ||
+    !email?.trim()||
     !password ||
     !phone ||
     !employeeId ||
@@ -30,16 +31,24 @@ const addLabAssistant = asyncHandler(async (req, res) => {
   ) {
     throw new apiErrors(400, "All field is requried");
   }
-  if (
-    !mongoose.isValidObjectId(department) ||
-    !mongoose.isValidObjectId(assignedLab)
-  ) {
-    throw new apiErrors(400, "All should be valid");
+  if (!["admin", "superAdmin"].includes(req.user.role)) {
+    throw new apiErrors(403, "You are not authorized");
   }
+
+  if (
+    !mongoose.Types.ObjectId.isValid(department) ||
+    !mongoose.Types.ObjectId.isValid(assignedLab)
+  ) {
+    throw new apiErrors(400, "Invalid department or lab ID");
+  }
+  if(req.user.role==="admin"&&req.user.department!=department){
+    throw new apiErrors(403,"You can add something into you department only")
+  }
+
   const existingAssistant = await Assistant.findOne({
     $or: [
       { email: email.toLowerCase().trim() },
-      { employeId: employeId.trim() },
+      { employeeId: employeeId.trim().toUpperCase() },
     ],
   });
   if (existingAssistant) {
@@ -50,6 +59,11 @@ const addLabAssistant = asyncHandler(async (req, res) => {
     _id: department,
     isActive: true,
   });
+
+   if (!departmentExist) {
+    throw new apiErrors(404, "Active department not found");
+  }
+
   const labbelong = await Lab.findOne({
     _id: assignedLab,
     isAcitve: true,
@@ -58,26 +72,34 @@ const addLabAssistant = asyncHandler(async (req, res) => {
   if (!labbelong) {
     throw new apiErrors(404, "Lab not found in this department or inactive");
   }
-  if (req.user.role === "admin" && req.user.department != String(department)) {
-    throw new apiErrors(403, "You can only add assistant to your department");
+
+  const labAlreadyAssigned = await Assistant.exists({
+    assignedLab,
+    isActive: true,
+  });
+
+  if (labAlreadyAssigned) {
+    throw new apiErrors(409, "This lab already has an active assistant");
   }
 
   const hashPassword = await bcrypt.hash(password, 12);
   const assistant = await Assistant.create({
-    name,
+    name:name.trim(),
     role: "labAssistant",
     department,
     assignedLab,
     email: email.toLowerCase().trim(),
     password: hashPassword,
-    phone,
-    employeeId: employeeId.trim(),
+    phone:String(phone).trim(),
+    employeeId: employeeId.trim().toUpperCase(),
     idCardPhoto,
     isActive: true,
   });
-  const assistantshow = await Assistant.findById(assistant._id).select(
-    "-password"
-  );
+  const assistantshow = await Assistant.findById(assistant._id).select("-password")
+    .populate("department", "departmentName departmentCode")
+    .populate("assignedLab", "labName labNumber")
+    .lean();
+
   return res
     .status(200)
     .json(
@@ -87,14 +109,18 @@ const addLabAssistant = asyncHandler(async (req, res) => {
 
 // get all lab assistant
 const getAllLabAssistant = asyncHandler(async (req, res) => {
+ if(!["admin","superAdmin"].includes(req.ure.role)){
+  throw new apiErrors(404,"not a valid user")
+ }
   let filter = {};
   if (req.user.role == "admin") {
     filter.department = user.req.department;
   }
   const allAssistant = await Assistant.find(filter)
     .select("-password")
+    .sort({createdAt:-1})
     .populate("department", "departmentName departmentCode")
-    .populate("assignedLab", "LabName ,labCode");
+    .populate("assignedLab", "LabName ,labCode").lean();
   return res
     .status(200)
     .json(
@@ -103,12 +129,25 @@ const getAllLabAssistant = asyncHandler(async (req, res) => {
 });
 
 const getById = asyncHandler(async (req, res) => {
-  const labAssistantId = res.params;
+  const {labAssistantId} = res.params;
+if(!mongoose.Types.ObjectId.isValid(labAssistantId)){
+  throw new apiErrors(404,"Not a valid id")
+}
 
-  const assistantExist = await Assistant.findById(id)
+
+const filter ={
+  _id:labAssistantId
+}
+if(req.user.role=="admin"){
+  filter.department=req.user.department
+}else if (req.user.role !== "superAdmin") {
+    filter._id = req.user._id;
+  }
+
+  const assistantExist = await Assistant.findOne({filter})
     .select("-password")
     .populat("department departmentName departmentCode");
-  populate("assignedLab", "LabName ,labCode");
+  populate("assignedLab", "LabName ,labCode").lean()
   if (
     req.user.role === "admin" &&
     req.user.department != facultyExist.department
@@ -123,22 +162,35 @@ const getById = asyncHandler(async (req, res) => {
 // deactivate lab assistant
 
 const deactivateLabAssistant = asyncHandler(async (req, res) => {
-  const id = req.params;
-  if (!mongoose.isValidObjectId(id)) {
-    throw new apiErrors(400, "Id should be valid");
+  const {assistantId} = req.params;
+  if (!mongoose.Types.ObjectId.isValid(assistantId)) {
+    throw new apiErrors(400, "Invalid assistant ID");
   }
+  if (!["admin", "superAdmin"].includes(req.user.role)) {
+    throw new apiErrors(403, "You are not authorized");
+  }
+  const filter ={
+    _id:assistantId,
+    isActive:true,
+  }
+  if(req.user.role=="admin"){
+    filter.department = req.user.department
+  }
+
 
   const assistantExist = await Assistant.findOneAndUpdate(
     {
-      _id: id,
-      isActive: true,
-      ...(req.usr.role == "admin" ? { department: user.res.department } : {}),
+      filter
+      // _id: id,
+      // isActive: true,
+      // ...(req.usr.role == "admin" ? { department: user.res.department } : {}),
     },
     { $set: { isActive: false } },
     {
       new: true,
+      runValidators: true
     }
-  ).select("-password");
+  ).select("-password").lean();
 
   if (!assistantExist) {
     throw new apiErrors(404, "Assistant not found or already inactive");
@@ -153,23 +205,38 @@ const deactivateLabAssistant = asyncHandler(async (req, res) => {
       )
     );
 });
+
+// activate lab assitant
+
 const activateLabAssistant = asyncHandler(async (req, res) => {
-  const id = req.params;
-  if (!mongoose.isValidObjectId(id)) {
-    throw new apiErrors(400, "Id should be valid");
+ const {assistantId} = req.params;
+  if (!mongoose.Types.ObjectId.isValid(assistantId)) {
+    throw new apiErrors(400, "Invalid assistant ID");
+  }
+  if (!["admin", "superAdmin"].includes(req.user.role)) {
+    throw new apiErrors(403, "You are not authorized");
+  }
+  const filter ={
+    _id:assistantId,
+    isActive:true,
+  }
+  if(req.user.role=="admin"){
+    filter.department = req.user.department
   }
 
   const assistantExist = await Assistant.findOneAndUpdate(
     {
-      _id: id,
-      isActive:false,
-      ...(req.usr.role == "admin" ? { department: user.res.department } : {}),
+      // _id: id,
+      // isActive:false,
+      // ...(req.usr.role == "admin" ? { department: user.res.department } : {}),
+      filter
     },
     { $set: { isActive: true} },
     {
+      runValidator:true,
       new: true,
     }
-  ).select("-password");
+  ).select("-password").lean();;
 
   if (!assistantExist) {
     throw new apiErrors(404, "Assistant not found or already active");
@@ -189,14 +256,26 @@ const activateLabAssistant = asyncHandler(async (req, res) => {
 // getmylabs
 
 const getAssignedLab = asyncHandler(async(req,res)=>{
-  const id= req.user.id
-  if(!mongoose.isValidObjectId(id)){
-    throw new apiErrors(404,"Not a valid id")
+  const {id}= req.user._id
+  
+ const assistant = await Assistant.findOne({
+    _id: id,
+    isActive: true,
+  })
+     .populate("assignedLab", "labName labNumber floor capacity department")
+    .lean();
+
+   if (!assistant) {
+    throw new apiErrors(404, "Active assistant not found");
   }
 
-  const labsFind = await Lab.find({
-    assignedAssistant:id
-  }).populate("department","departmentName departmentCode")
+  if (!assistant.assignedLab) {
+    throw new apiErrors(404, "No lab assigned to this assistant");
+  }
+
+  return res.status(200).json(
+    new apiResponse(200, "Assigned lab fetched successfully", assistant.assignedLab)
+  );
 })
 
 
@@ -206,14 +285,17 @@ const getAssignedLab = asyncHandler(async(req,res)=>{
 
 // getassignetcompaints
 const getAssignedComplaints = asyncHandler(async(req,res)=>{
+ const asistantId = req.user._id
   const complaints = await Complaint.find({
-    assignedAssistant:req.user.id,
+    assignedAssistant:asistantId,
     currentLevel:["LabAssistant"] ,
-    status:"assigned" 
+    status:"assigned" ,
+    isActive:true,
   })
   .populate("studentId","name email")
-  .populate("assetId")
+  .populate("assetId","assetCode assetName")
   .sort({createdAt:-1})
+  .lean()
    return res.status(200).json(
     new apiResponse(200, "Assigned complaints fetched successfully",complaints)
   );
@@ -221,31 +303,46 @@ const getAssignedComplaints = asyncHandler(async(req,res)=>{
 
 
 // getpendingcomplaints
-const getpendingComplaints = asyncHandler(async(req,res)=>{
+const getPendingComplaints = asyncHandler(async(req,res)=>{
   const complaints = await Complaint.find({
     assignedAssistant:req.user.id,
     currentLevel:["LabAssistant"],
-    status:["pending","assigned"]  
+    status:{$in:["pending","assigned"]}  
   })
   .populate("studentId","name email")
-  .populate("assetId")
+  .populate("assetId","assetCode assetName")
   .sort({createdAt:-1})
+  .lean()
    return res.status(200).json(
     new apiResponse(200, "Assigned complaints fetched successfully",complaints)
   );
 })
 
 const getMyResolvedComplaints = asyncHandler(async (req, res) => {
+
   const complaints = await Complaint.find({
-    assignedAssistant: req.user.id,
+    assignedAssistant: req.user._id,
     status: "Resolved",
-    currentLevel:"LabAssistant"
+    isActive:true,
   })
   .populate("studentId","name email")
   .populate("assetId")
-  .sort({ resolvedAt: -1 });
+  .sort({ resolvedAt: -1 })
+  .lean()
 
   return res.status(200).json(
     new apiResponse(200, "Resolved complaints fetched successfully",complaints)
   );
 });
+
+export{
+   addLabAssistant,
+  getAllLabAssistant,
+  getById,
+  deactivateLabAssistant,
+  activateLabAssistant,
+  getAssignedLab,
+  getAssignedComplaints,
+  getPendingComplaints,
+  getMyResolvedComplaints,
+}

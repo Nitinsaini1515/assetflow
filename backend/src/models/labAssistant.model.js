@@ -9,13 +9,9 @@ const labAssistantSchema = new mongoose.Schema(
     role: {
       type: String,
       enum: [
-        "superAdmin",
-        "admin",
-        "technician",
-        "faculty",
-        "student",
         "labAssistant",
       ],
+      default:"labAssistant",
       required: true,
     },
     department:{
@@ -26,27 +22,33 @@ const labAssistantSchema = new mongoose.Schema(
     assignedLab: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Lab",
+ required: true,
     },
     email: {
       type: String,
       unique: true,
       required: true,
+      trim:true,
+      lowercase:true,
     },
-    passWord: {
+    password: {
       type: String,
-      unique: true,
+      select:false,
       required: true,
     },
     phone: {
-      type: Number,
+      type: String,
+      trim:true,
       required: true,
     },
     employeeId: {
       type: String,
       unique: true,
       required: true,
+      uppercase:true,
+      trim:true,
     },
-    idCardphoto: {
+    idCardPhoto: {
       type: String,
       required: true,
     },
@@ -55,7 +57,9 @@ const labAssistantSchema = new mongoose.Schema(
       required: true,
     },
   },
-  { timeStamps: true }
+  { timestamps: true }
 );
 
+labAssistantSchema.index({ department: 1, isActive: 1 });
+labAssistantSchema.index({ assignedLab: 1, isActive: 1 });
 export const Assistant = mongoose.model("Assistant", labAssistantSchema);
