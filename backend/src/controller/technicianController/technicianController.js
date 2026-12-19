@@ -1,10 +1,13 @@
+
+import mongoose from "mongoose";
+import bcrypt from "bcrypt";
+
 import { apiErrors } from "../../utils/apiErrors.js";
 import { apiResponse } from "../../utils/apiResponse.js";
 import { asyncHandler } from "../../utils/asyncHandler.js";
 
-import bcrypt from "bcrypt";
-import { Technician } from "../models/technician.model.js";
-import { Department } from "../models/department.model.js";
+import { Technician } from "../../models/technician.model.js";
+import { Department } from "../../models/department.model.js";
 import { Complaint } from "../../models/complaint.model.js";
 
 const addTechnician = asyncHandler(async (req, res) => {
@@ -12,26 +15,32 @@ const addTechnician = asyncHandler(async (req, res) => {
     req.body;
 
   if (
-    !name ||
-    !email ||
+    !name?.trim() ||
+    !email?.trim() ||
     !passWord ||
-    !idCardphoto ||
+    !idCardphoto?.trim() ||
     !department ||
-    !employeeId
+    !employeeId?.trim()
   ) {
     throw new apiErrors(400, "Please enter all fields");
   }
 
+  if (!mongoose.isValidObjectId(department)) {
+    throw new apiErrors(400, "Invalid department ID");
+  }
   const departmentExist = await Department.exists({
     _id: department,
+    isActive:true,
   });
 
   if (!departmentExist) {
     throw new apiErrors(404, "Department not found");
   }
+  const mainEmail = email.trim().toLowerCase();
+  const mainEmpId = employeeId.trim().toUpperCase();
 
   const technicianExist = await Technician.findOne({
-    $or: [{ email }, { employeeId }],
+    $or: [{ email:mainEmail }, { employeeId:mainEmpId }],
   });
 
   if (technicianExist) {
@@ -41,20 +50,22 @@ const addTechnician = asyncHandler(async (req, res) => {
   const hashedPassword = await bcrypt.hash(passWord, 12);
 
   const technician = await Technician.create({
-    name,
-    email,
+    name:name.trim(),
+    email:mainEmail,
     passWord: hashedPassword,
-    idCardphoto,
+    idCardphoto:idCardPhoto.trim(),
     department,
-    employeeId,
+    employeeId:mainEmpId,
     role: "technician",
   });
 
-  const result = await Technician.findById(technician._id).select("-passWord");
-
+ const result = await Technician.findById(technician._id)
+    .select("-password")
+    .populate("department", "departmentName departmentCode")
+    .lean();
   return res
     .status(201)
-    .json(new apiResponse(201, result, "Technician added successfully"));
+    .json(new apiResponse(201, "Technician added successfully",result));
 });
 
 const getAllTechnicians = asyncHandler(async (req, res) => {
@@ -62,13 +73,15 @@ const getAllTechnicians = asyncHandler(async (req, res) => {
   if (req.user.role == "admin") {
     filter.department = req.user.department;
   }
-  const technicians = await Technician.find(filter)
+ const technicians = await Technician.find(filter)
     .select("-password")
-    .populate("department", "departmentName departmentCode");
+    .populate("department", "departmentName departmentCode")
+    .sort({ createdAt: -1 })
+    .lean();
   return res
     .status(200)
     .json(
-      new apiResponse(200, technicians, "Technicians fetched successfully")
+      new apiResponse(200, "Technicians fetched successfully",technicians)
     );
 });
 
@@ -76,7 +89,67 @@ const updateTechnician = asyncHandler(async (req, res) => {
   const { id } = req.params;
   const { name, email, department, employeeId, profilePic, idCardphoto } =
     req.body;
-  let filter = { _id: id };
+    if(!mongoose.Types.ObjectId.isValid
+      (id)
+    ){
+      throw new apiErrors(404,"Id shoud be valid")
+    }
+
+  const updateFields ={}
+  if(name!=undefined){
+    if(name?.trim()||typeof name!="string"){
+      throw new apiErrors(400, "Name cannot be empty");
+    }
+    updateFields.name=name
+  }
+
+  // if email change then otp aana chayea 
+  if(email!=undefined){
+    if(email?.trim()||typeof email!="string"){
+      throw new apiErrors(400, "email cannot be empty");
+    }
+
+
+     const normalizedEmail = email.trim().toLowerCase();
+
+    const emailExist = await Technician.exists({
+      email: normalizedEmail,
+      _id: { $ne: id },
+    });
+
+    if (emailExist) {
+      throw new apiErrors(409, "Email already in use");
+    }
+
+    updateFields.email = normalizedEmail;
+  }
+  if(department!=undefined){
+    if(department?.trim()||typeof department!="string"){
+      throw new apiErrors(400, "department cannot be empty");
+    }
+    updateFields.department=department
+  }
+  if(employeeId!=undefined){
+    if(employeeId?.trim()||typeof employeeId!="string"){
+      throw new apiErrors(400, "employeeId cannot be empty");
+    }
+    updateFields.employeeId=employeeId
+  }
+  if(profilePic!=undefined){
+    if(profilePic?.trim()||typeof profilePic!="string"){
+      throw new apiErrors(400, "profilePic cannot be empty");
+    }
+    updateFields.profilePic=profilePic
+  }
+  if(idCardphoto!=undefined){
+    if(idCardphoto?.trim()||typeof idCardphoto!="string"){
+      throw new apiErrors(400, "profilePic cannot be empty");
+    }
+    updateFields.idCardphoto=idCardphoto
+  }
+
+  
+  let filter = { _id: id ,isActive:true};
   if (req.user.role == "admin") {
     filter.department = req.user.department;
   }
@@ -86,183 +159,217 @@ const updateTechnician = asyncHandler(async (req, res) => {
     },
 
     {
-      name,
-      email,
-      department,
-      employeeId,
-      profilePic,
-      idCardphoto,
-    },{new:true}
-  );
+    $set:updateFields
+    },
+    { new: true ,runValidators :true}
+  ) .select("-password")
+    .populate("department", "departmentName departmentCode")
+    .lean();
 
-  const technician = await Technician.findById(updateTechnician._id).select("-password").populate("department", "departmentName departmentCode");
-return res.status(200).json(new apiResponse(200,"updated successfully",technician))
+
+  if (!updateTechnician) {
+    throw new apiErrors(404, "Technician not found or inactive");
+  }
+
+  return res.status(200).json(
+    new apiResponse(200, "Technician updated successfully", updateTechnician)
+  );
 });
 
+const deactivateTechnician = asyncHandler(async (req, res) => {
+  const { id } = req.params;
 
-const deactivateTechnician = asyncHandler(async(req,res)=>{
-    const {id} = req.params;
-    const filter={
-        id:_id,
-        isActive:true,
+  if(!mongoose.Types.ObjectId.isValid
+      (id)
+    ){
+      throw new apiErrors(404,"Id shoud be valid")
     }
-      if (req.user.role == "admin") {
+  const filter = {
+    id: _id,
+    isActive: true,
+  };
+  if (req.user.role == "admin") {
     filter.department = req.user.department;
   }
-  const technician = await Technician.findOneAndUpdate({
-    filter
-  },{
-    isActive:false,
-  },{
-    new:true
-  }) 
-
-    if (!technician) {
-        throw new apiErrors(404, "Technician not found or already inactive");
+  const technician = await Technician.findOneAndUpdate(
+    {
+      filter,
+    },
+    {
+      isActive: false,
+    },
+    {
+      new: true,
+      runValidators:true,
     }
+  ).select("-password")
+    .lean();
 
-    return res.status(200).json(
-        new apiResponse(
-            200,
-            "Technician deactivated successfully",technician)
+  if (!technician) {
+    throw new apiErrors(404, "Technician not found or already inactive");
+  }
+
+  return res
+    .status(200)
+    .json(
+      new apiResponse(200, "Technician deactivated successfully", technician)
     );
-})
+});
 
-const activateTechnician = asyncHandler(async(req,res)=>{
-    const {id} = req.params;
-    const filter={
-        id:_id,
-        isActive:true,
-    }
-      if (req.user.role == "admin") {
+const activateTechnician = asyncHandler(async (req, res) => {
+  const { id } = req.params;
+  const filter = {
+    id: _id,
+    isActive: true,
+  };
+  if (req.user.role == "admin") {
     filter.department = req.user.department;
   }
-  const technician = await Technician.findOneAndUpdate({
-    filter
-  },{
-    isActive:false,
-  },{
-    new:true
-  }) 
-
-    if (!technician) {
-        throw new apiErrors(404, "Technician not found or already active");
+  const technician = await Technician.findOneAndUpdate(
+    {
+      filter,
+    },
+    {
+      isActive: false,
+    },
+    {
+      new: true,
+      runVlidators:true,
     }
+  ).select("-password")
+    .lean();
 
-    return res.status(200).json(
-        new apiResponse(
-            200,
-            "Technician activated successfully",
-        technician
-        )
+  if (!technician) {
+    throw new apiErrors(404, "Technician not found or already active");
+  }
+
+  return res
+    .status(200)
+    .json(
+      new apiResponse(200, "Technician activated successfully", technician)
     );
-})
+});
 
+const getMyProfile = asyncHandler(async (req, res) => {
+  const myProfile = await Technician.findOne({_id:req.user.id,isActive:true})
+    .select("-password")
+    .populate("department", "departmentName departmentCode").lean();
 
-const getMyProfile = asyncHandler(async(req,res)=>{
-    const myProfile = await Technician.findById(req.urer.id).select("-password").populate("department","departmentName departmentCode")
+  if (!myProfile) {
+    throw new apiErrors(404, "Technician not found");
+  }
 
-      if (!myProfile) {
-        throw new apiErrors(404, "Technician not found");
-    }
-
-    return res.status(200).json(
-        new apiResponse(
-            200,
-            "Profile fetched successfully",myProfile
-        )
-    );
-})
-
+  return res
+    .status(200)
+    .json(new apiResponse(200, "Profile fetched successfully", myProfile));
+});
 
 
 const updateMyProfile = asyncHandler(async (req, res) => {
-
-    const { name, profilePic } = req.body;
-
-    const technician = await Technician.findByIdAndUpdate(
-        req.user.id,
-        {
-            name,
-            profilePic
-        },
-        {
-            new: true,
-            runValidators: true
-        }
-    ).select("-passWord");
-
-    if (!technician) {
-        throw new apiErrors(404, "Technician not found");
+  const { name, profilePic } = req.body;
+  const updateFields = {}
+ if (name !== undefined) {
+    if (typeof name !== "string" || !name.trim()) {
+      throw new apiErrors(400, "Name cannot be empty");
     }
+    updateFields.name = name.trim();
+  }
 
-    return res.status(200).json(
-        new apiResponse(
-            200,
-            technician,
-            "Profile updated successfully"
-        )
-    );
+  if (profilePic !== undefined) {
+    if (typeof profilePic !== "string") {
+      throw new apiErrors(400, "Invalid profile picture");
+    }
+    updateFields.profilePic = profilePic.trim();
+  }
+
+    if (Object.keys(updateFields).length === 0) {
+    throw new apiErrors(400, "At least one valid field is required");
+  }
+
+  const technician = await Technician.findByIdAndUpdate(
+    req.user.id,
+    {
+     $set: updateFields,
+    },
+    {
+      new: true,
+      runValidators: true,
+    }
+  ).select("-password")
+    .populate("department", "departmentName departmentCode")
+    .lean();
+
+  if (!technician) {
+    throw new apiErrors(404, "Technician not found");
+  }
+
+  return res
+    .status(200)
+    .json(new apiResponse(200, "Profile updated successfully",technician));
 });
 
-const getMyComplaints = asyncHandler(async(req,res)=>{
-    const getComplaints = await Complaint.find({
-        assignedTechnician:req.user.id}
-    ).select("-password").populate("assetId", "assetName assetCode")
+const getMyComplaints = asyncHandler(async (req, res) => {
+  const getComplaints = await Complaint.find({
+    assignedTechnician: req.user.id,
+  })
+    .select("-password")
+    .populate("assetId", "assetName assetCode")
     .populate("labId", "labName labNumber")
     .populate("studentId", "name email");
-      return res.status(200).json(
-        new apiResponse(
-            200,
-            
-            "Your complaints fetched successfully",getComplaints)
-    );
-})
+  return res.status(200).json(
+    new apiResponse(
+      200,
 
-const getPendingComplaints = asyncHandler(async(req,res)=>{
- const complaints = await Complaint.find({
-    assignedTechnician :req.user.id,
-    status:"pending",
-    currentLevel:"Technician"
- }).select("-password").populate("assetId", "assetName assetCode")
+      "Your complaints fetched successfully",
+      getComplaints
+    )
+  );
+});
+
+const technicianComplaints = async(assignedTechnician,currentLevel,isActive,status=null)=>{
+  const filter = {
+    assignedTechnician,
+    currentLevel,
+    isActive,
+  }
+  if(status){
+    filter.status = status
+  }
+  return await Complaint.find(filter)  .select("-password")
+    .populate("assetId", "assetName assetCode")
     .populate("labId", "labName labNumber")
-    .populate("studentId", "name email");
-    
-if(!complaints){
-    throw new apiErrors(404,"complaints not found")
+    .populate("studentId", "name email").lean();
 }
-    return res.status(200).json(
-        new apiResponse(
-            200,
-            
-            "Pending complaints fetched successfully",complaints
-        )
-    );
 
 
-})
-const getReolvedComplaints = asyncHandler(async(req,res)=>{
- const complaints = await Complaint.find({
-    assignedTechnician :req.user.id,
-    status:"Resolved",
- }).select("-password").populate("assetId", "assetName assetCode")
-    .populate("labId", "labName labNumber")
-    .populate("studentId", "name email");
-    
-if(!complaints){
-    throw new apiErrors(404,"complaints not found")
-}
-    return res.status(200).json(
-        new apiResponse(
-            200,
-            
-            "Pending complaints fetched successfully",complaints
-        )
-    );
+const getPendingComplaints = asyncHandler(async (req, res) => {
+  const complaints = await technicianComplaints(req.user.id,"Technician",true,"Pending")
 
+  if (!complaints) {
+    throw new apiErrors(404, "complaints not found");
+  }
+  return res.status(200).json(
+    new apiResponse(
+      200,
 
-})
-
+      "Pending complaints fetched successfully",
+      complaints
+    )
+  );
+});
+const getResolvedComplaints = asyncHandler(async (req, res) => {
+  const complaints = await technicianComplaints(req.user.id,"Technician",true,"Resolved")
+  if (!complaints) {
+    throw new apiErrors(404, "complaints not found");
+  }
+  return res.status(200).json(
+    new apiResponse(
+      200,
+      "Pending complaints fetched successfully",
+      complaints
+    )
+  );
+});
 
 const getComplaintById = asyncHandler(async (req, res) => {
   const { id } = req.params;
@@ -274,104 +381,105 @@ const getComplaintById = asyncHandler(async (req, res) => {
   const complaint = await Complaint.findOne({
     _id: id,
     assignedTechnician: req.user.id,
+     isActive: true,
   })
     .populate("assetId", "assetName assetCode")
     .populate("labId", "labName labNumber")
     .populate("studentId", "name email")
     .populate("assignedAssistant", "name email")
-    .populate("assignedTechnician", "name email");
+    .populate("assignedTechnician", "name email")
+      .lean();
 
   if (!complaint) {
     throw new apiErrors(404, "Complaint not found");
   }
 
+  return res
+    .status(200)
+    .json(
+      new apiResponse(200, complaint, "Complaint details fetched successfully")
+    );
+});
+
+const startComplaint = asyncHandler(async (req, res) => {
+  const { id } = req.params;
+  if (!mongoose.Types.ObjectId.isValid(id)) {
+    throw new apiErrors(400, "Invalid complaint ID");
+  }
+  const complaint = await Complaint.find(
+    {
+      _id: id,
+      assignedTechnician: req.user.id,
+      status: "Assigned",
+      currentLevel: "Technician",
+       isActive: true,
+    },
+    {
+      $set: {
+        status: "inProgress",
+      },
+    },
+    {
+      new: true,
+      runValidators:true,
+    }
+  );
+  if (!complaint) {
+    throw new apiErrors(404, "Complaint not found or not assigned to you");
+  }
+
   return res.status(200).json(
     new apiResponse(
       200,
-      complaint,
-      "Complaint details fetched successfully"
+
+      "Complaint work started successfully",
+      complaint
     )
   );
 });
 
-
-const startComplaint = asyncHandler(async (req, res) => {
-const {id} = req.params;
-if(!mongoose.Types.ObjectId.isValid(id)){
-throw new apiErrors(400, "Invalid complaint ID");
-}
-const complaint = await Complaint.find({
-    _id:id,
-    assignedTechnician:req.user.id,
-    status:"Assigned",
-    currentLevel:"Technician"
-
-},
-{
-    $set:{
-        status:"inProgress"
-    }
-},{
-    new:true
-}
-
-)
- if (!complaint) {
-    throw new apiErrors(
-      404,
-      "Complaint not found or not assigned to you"
-    );
-  }
-
-  return res.status(200).json(
-    new apiResponse(
-      200,
-      
-      "Complaint work started successfully"
-    ,complaint)
-  );
-
-});
-
-const resolveComplaint = asyncHandler(async(req,res)=>{
-    const {id} = req.params
-    const {technicianRemark,resolution} = req.body
-    if (!mongoose.Types.ObjectId.isValid(id)) {
+const resolveComplaint = asyncHandler(async (req, res) => {
+  const { id } = req.params;
+  const { technicianRemark, resolution } = req.body;
+  if (!mongoose.Types.ObjectId.isValid(id)) {
     throw new apiErrors(400, "Invalid complaint ID");
   }
 
-  if (!technicianRemark||!resolution || !resolution.trim()) {
-    throw new apiErrors(400, "Resolution is required");
+  if (
+    typeof technicianRemark !== "string" ||
+    !technicianRemark.trim() ||
+    typeof resolution !== "string" ||
+    !resolution.trim()
+  ) {
+    throw new apiErrors(400, "Technician remark and resolution are required");
   }
-    const complaint = await Complaint.findOneAndUpdate({
-        _id:id,
-        assignedAssistant:req.user.id,
-        status:"inProgress",
-        currentLevel:"Technician"
-    },{
-        $set:{
-         status:"Resolved",
-         resolution:resolution.trim(),
-         technicianRemark:technicianRemark.trim(),
-         resolvedAt:new Date()
-        }
-    },{
-        new :true
+
+  const complaint = await Complaint.findOneAndUpdate(
+    {
+      _id: id,
+      assignedAssistant: req.user.id,
+      status: "inProgress",
+      currentLevel: "Technician",
+          isActive: true,
+    },
+    {
+      $set: {
+        status: "Resolved",
+        resolution: resolution.trim(),
+        technicianRemark: technicianRemark.trim(),
+        resolvedAt: new Date(),
+      },
+    },
+    {
+      new: true,
+      runValidators:true,
     }
-
-)
- if (!complaint) {
-    throw new apiErrors(
-      404,
-      "Complaint not found or not assigned to you"
-    );
+  ).lean();
+  if (!complaint) {
+    throw new apiErrors(404, "Complaint not found or not assigned to you");
   }
 
-  return res.status(200).json(
-    new apiResponse(
-      200,
-      "Complaint resolved successfully",complaint)
-  );
-})
-
-
+  return res
+    .status(200)
+    .json(new apiResponse(200, "Complaint resolved successfully", complaint));
+});
