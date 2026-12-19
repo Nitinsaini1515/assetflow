@@ -1,4 +1,34 @@
 import mongoose from "mongoose";
+
+const complaintHsitorySchema=new mongoose.Schema({
+
+technician:{technician:mongoose.Schema.Types.ObjectId,
+ref:"Technician",
+required:true,
+},
+assignedAt:{
+  type:Date,
+  default:Date.now()
+},
+completedAt:{
+  type: Date,
+      default: null,
+},
+
+action:{
+   type: String,
+      enum: ["Assigned", "Resolved", "Escalated", "Reassigned"],
+      default: "Assigned",
+},remark:{
+   type: String,
+      default: "",
+},
+ resolution: {
+      type: String,
+      default: "",
+      trim: true,
+    },
+},{_id:false})
 const complaintSchema = new mongoose.Schema(
   {
     complaintNumber: {
@@ -103,9 +133,16 @@ const complaintSchema = new mongoose.Schema(
     isActive:{
       type:Boolean,
       defaut:true,
+    },
+    technicianHistory:{
+    type:[technicianHistorySchema],
+    default:[]
     }
   },
   { timestamps: true }
 );
-
+complaintSchema.index({ studentId: 1, createdAt: -1 });
+complaintSchema.index({ assignedAssistant: 1, status: 1 });
+complaintSchema.index({ assignedTechnician: 1, status: 1 });
+complaintSchema.index({ department: 1, currentLevel: 1, status: 1 });
 export const Complaint = mongoose.model("Complaint", complaintSchema);
