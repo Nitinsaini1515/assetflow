@@ -11,13 +11,13 @@ import { Department } from "../../models/department.model.js";
 import { Complaint } from "../../models/complaint.model.js";
 
 const addTechnician = asyncHandler(async (req, res) => {
-  const { name, email, passWord, idCardphoto, department, employeeId } =
+  const { name, email, password, idCardphoto, department, employeeId } =
     req.body;
 
   if (
     !name?.trim() ||
     !email?.trim() ||
-    !passWord ||
+    !password ||
     !idCardphoto?.trim() ||
     !department ||
     !employeeId?.trim()
@@ -47,12 +47,12 @@ const addTechnician = asyncHandler(async (req, res) => {
     throw new apiErrors(409, "Technician already exists");
   }
 
-  const hashedPassword = await bcrypt.hash(passWord, 12);
+  const hashedPassword = await bcrypt.hash(password, 12);
 
   const technician = await Technician.create({
     name:name.trim(),
     email:mainEmail,
-    passWord: hashedPassword,
+    password: hashedPassword,
     idCardphoto:idCardPhoto.trim(),
     department,
     employeeId:mainEmpId,

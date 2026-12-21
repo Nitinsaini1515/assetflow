@@ -9,12 +9,8 @@ const superAdminSchema = new mongoose.Schema(
       type: String,
          enum: [
         "superAdmin",
-        "admin",
-        "technician",
-        "faculty",
-        "student",
-        "labAssistant",
       ],
+      default:"superAdmin",
       required: true,
     },
     email: {

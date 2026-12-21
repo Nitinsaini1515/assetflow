@@ -26,7 +26,7 @@ const facultySchema = new mongoose.Schema(
       trim:true,
       required: true,
     },
-    passWord: {
+    password: {
       type: String,
       unique: true,
       required: true,

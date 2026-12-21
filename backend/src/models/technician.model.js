@@ -20,7 +20,7 @@ const technicianSchema = new mongoose.Schema(
       unique: true,
       trim:true,
     },
-    passWord: {
+    password: {
       type: String,
       required: true,
    select:false

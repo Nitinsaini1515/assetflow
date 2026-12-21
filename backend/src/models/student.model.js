@@ -30,7 +30,7 @@ const studentSchema = new mongoose.Schema(
       trim:true,
       match: /^[a-zA-Z0-9._%+-]+@college-domain\.com$/,
     },
-    passWord: {
+    password: {
       type: String,
       unique: true,
       required: true,

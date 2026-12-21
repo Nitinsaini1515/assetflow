@@ -68,7 +68,7 @@ if (year !== undefined) {
     },
     { new: true,  runValidators: true, }
   )
-    .select("-passWord")
+    .select("-password")
     .populate("department", "departmentName departmentCode");
 
   if (!student) {
