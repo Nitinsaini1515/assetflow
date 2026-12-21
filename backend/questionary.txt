@@ -1,0 +1,6 @@
+profile pic kyu na li sab me sirf student and techinican me hai 
+sirf student register krega baki sab chije admin add krega ya super admin
+correct the schema structure 
+understand the logic behind the jwt and multer clodinary
+techinican se photo remove karni pdegi kyunki admin thodi add krega lekin during updation kr skte hai add
+

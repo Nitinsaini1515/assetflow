@@ -4,11 +4,10 @@ import { Department } from "../../models/department.model";
 import { apiErrors } from "../../utils/apiErrors.js";
 import { apiResponse } from "../../utils/apiResponse.js";
 import { Complaint } from "../../models/complaint.model";
-
-
+import uploadFiles from "../../utils/cloudinary.js"
 
 const registerStudent = asyncHandler(async(req,res)=>{
-  const {name,rollNumber,collegeEmail,password,profilePic,department,course,year,semester} =req.body;
+  const {name,rollNumber,collegeEmail,password,department,course,year,semester} =req.body;
 
   if (
     !name?.trim() ||
@@ -18,11 +17,18 @@ const registerStudent = asyncHandler(async(req,res)=>{
     !department ||
     !course ||
     !year ||
-    !semester||!profilePic
+    !semester
   ) {
     throw new apiErrors(400, "All required fields must be filled");
   }
-
+  const avatar = req.fiel?.path
+  if(!avatar){
+    throw new apiErrors(409,"Enter an image please")
+  }
+const uploading = await uploadFiles(avatar)
+if(!uploading){
+   throw new apiErrors(409,"uploading fails")
+}
     if (password.length < 8) {
     throw new apiErrors(400, "Password must contain at least 8 characters");
   }
@@ -57,6 +63,7 @@ const hashedPassword = await bcrypt.hash(password,12)
 const student = await Student.create({
     name: name.trim(),
     role: "student",
+    profilePic:uploading.url,
     rollNumber: normalizedRoll,
     collegeEmail: normalizedEmail,
     password: hashedPassword,
@@ -321,7 +328,7 @@ const getComplaintById = asyncHandler(async (req, res) => {
 
 
 export{
-  registerStudent
+  registerStudent,
   getMyProfile,
   updateMyProfile,
   getLabAsset,

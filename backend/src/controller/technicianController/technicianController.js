@@ -9,16 +9,16 @@ import { asyncHandler } from "../../utils/asyncHandler.js";
 import { Technician } from "../../models/technician.model.js";
 import { Department } from "../../models/department.model.js";
 import { Complaint } from "../../models/complaint.model.js";
+import uploadFiles from "../../utils/cloudinary.js";
 
 const addTechnician = asyncHandler(async (req, res) => {
-  const { name, email, password, idCardphoto, department, employeeId } =
+  const { name, email, password, department, employeeId } =
     req.body;
 
   if (
     !name?.trim() ||
     !email?.trim() ||
     !password ||
-    !idCardphoto?.trim() ||
     !department ||
     !employeeId?.trim()
   ) {
@@ -53,7 +53,6 @@ const addTechnician = asyncHandler(async (req, res) => {
     name:name.trim(),
     email:mainEmail,
     password: hashedPassword,
-    idCardphoto:idCardPhoto.trim(),
     department,
     employeeId:mainEmpId,
     role: "technician",
@@ -87,8 +86,10 @@ const getAllTechnicians = asyncHandler(async (req, res) => {
 
 const updateTechnician = asyncHandler(async (req, res) => {
   const { id } = req.params;
-  const { name, email, department, employeeId, profilePic, idCardphoto } =
+  const { name, email, department, employeeId, profilePic } =
     req.body;
+
+    const idCardphoto = req.files?.path
     if(!mongoose.Types.ObjectId.isValid
       (id)
     ){
@@ -141,11 +142,12 @@ const updateTechnician = asyncHandler(async (req, res) => {
     }
     updateFields.profilePic=profilePic
   }
-  if(idCardphoto!=undefined){
-    if(idCardphoto?.trim()||typeof idCardphoto!="string"){
-      throw new apiErrors(400, "profilePic cannot be empty");
+  if(idCardphoto){
+    const photoUploading = await uploadFiles(idCardphoto);
+    if(!photoUploading){
+      throw new apiErrors(409,"Photo uploading error")
     }
-    updateFields.idCardphoto=idCardphoto
+    updateFields.idCardphoto=photoUploading;
   }
 
   

@@ -56,3 +56,4 @@ const facultySchema = new mongoose.Schema(
 );
 facultySchema.index({ department: 1, isActive: 1 });
 export const Faculty = mongoose.model("Faculty", facultySchema);
+

@@ -23,7 +23,7 @@ const technicianSchema = new mongoose.Schema(
     password: {
       type: String,
       required: true,
-   select:false
+    select:false
     },
     profilePic: {
       type: string,
@@ -32,8 +32,8 @@ const technicianSchema = new mongoose.Schema(
     },
     idCardphoto:{
       type: string,
-      required: true,
       trim:true,
+      default:""
     },
     isActive: {
       type: Boolean,
