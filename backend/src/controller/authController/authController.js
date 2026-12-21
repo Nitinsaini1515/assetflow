@@ -71,3 +71,5 @@ return res.status(200).cookie("accessToken",accessToken,{
       })
     );
 })
+
+export {loginUser}

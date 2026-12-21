@@ -23,4 +23,16 @@ next();
 })
 
 
-export {verifyJWT}
+const allowedRole = (...allowedRole)=>{
+return (req,res,next)=>{
+   if (!req.user) {
+      throw new apiErrors(401, "Please login first");
+    }
+  if(!allowedRole.includes(req.user.role)){
+    throw new apiErrors(409,"The role should be correct")
+  }
+  next()
+}
+}
+
+export {verifyJWT,allowedRole}

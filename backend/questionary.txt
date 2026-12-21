@@ -4,3 +4,5 @@ correct the schema structure
 understand the logic behind the jwt and multer clodinary
 techinican se photo remove karni pdegi kyunki admin thodi add krega lekin during updation kr skte hai add
 complalint history ek bar dekho 
+me kya kisi lab me asset assign kar hra hy ya fir kisi bande ko assign asset kisi particular bande ko assign kaurnga add add me add krunga kisi particular jagah ya waise hi 
+asset muliple jaa ho sakta hai so dont handle only labs

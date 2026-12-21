@@ -50,7 +50,7 @@ const hashedPassword = await bcrypt.hash(password,12)
     .json(new apiResponse(200, "Admin is created successfully", ));
 });
 
-const GetAllAdmin = asyncHandler(async (req, res) => {
+const getAllAdmin = asyncHandler(async (req, res) => {
   const admins = await Admin.find({
     createdBy: req.user._id,
   });
@@ -149,13 +149,12 @@ const deleteAdmin = asyncHandler(async (req, res) => {
   return res.status(200).json(new apiResponse(200, "deleted account", admin));
 });
 
-export default {
+export{
   addAdmin,
-  getAllAdmin,
   getAdminById,
   deactivateAdmin,
-  activateAdmin,
+  getAllAdmin,
   getDeactivatedAdmins,
-  getActivatedAdmins,
+  activatedAdmins,
   deleteAdmin,
 };
