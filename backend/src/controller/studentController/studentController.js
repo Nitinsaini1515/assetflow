@@ -5,6 +5,83 @@ import { apiErrors } from "../../utils/apiErrors.js";
 import { apiResponse } from "../../utils/apiResponse.js";
 import { Complaint } from "../../models/complaint.model";
 
+
+
+const registerStudent = asyncHandler(async(req,res)=>{
+  const {name,rollNumber,collegeEmail,password,profilePic,department,course,year,semester} =req.body;
+
+  if (
+    !name?.trim() ||
+    !rollNumber?.trim() ||
+    !collegeEmail?.trim() ||
+    !password ||
+    !department ||
+    !course ||
+    !year ||
+    !semester||!profilePic
+  ) {
+    throw new apiErrors(400, "All required fields must be filled");
+  }
+
+    if (password.length < 8) {
+    throw new apiErrors(400, "Password must contain at least 8 characters");
+  }
+   if (!mongoose.Types.ObjectId.isValid(department)) {
+    throw new apiErrors(400, "Invalid department ID");
+  }
+
+  const departmentExists = await Department.exists({
+    _id: department,
+    isActive: true,
+  });
+
+   if (!departmentExists) {
+    throw new apiErrors(400, "Invalid or inactive department");
+  }
+
+  // 4. Normalize input
+  const normalizedEmail = collegeEmail.trim().toLowerCase();
+  const normalizedRoll = rollNumber.trim().toUpperCase();
+
+const existingStudent = await Student.findOne({
+  $or:[
+    {collegeEmail:normalizedEmail},
+    {rollNumber:normalizedRoll}
+  ]
+})
+  if (existingStudent) {
+    throw new apiErrors(409, "Email or roll number already registered");
+  }
+const hashedPassword = await bcrypt.hash(password,12)
+
+const student = await Student.create({
+    name: name.trim(),
+    role: "student",
+    rollNumber: normalizedRoll,
+    collegeEmail: normalizedEmail,
+    password: hashedPassword,
+    department,
+    course,
+    year,
+    semester,
+    isActive: true,
+  });
+
+const studentData = await findById(student._id).select(-"password")
+if(!studentData){
+  throw new apiErrors(404,"The user is not created");
+}
+ return res.status(201).json(
+    new apiResponse(
+      201,
+      "Student registered successfully",
+      studentData
+    )
+  );
+})
+
+
+
 const getMyProfile = asyncHandler(async (req, res) => {
   const student = await Student.findOne({ _id: req.user._id, isActive: true })
     .select("-password")
@@ -244,6 +321,7 @@ const getComplaintById = asyncHandler(async (req, res) => {
 
 
 export{
+  registerStudent
   getMyProfile,
   updateMyProfile,
   getLabAsset,
