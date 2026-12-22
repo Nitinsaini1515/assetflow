@@ -127,7 +127,7 @@ if(req.user.role=="admin"){
 
    return res.status(200).json(
     new apiResponse(200, "Complaints fetched successfully", {
-      complaints,
+      complaint,
       pagination: {
         total,
         page,
