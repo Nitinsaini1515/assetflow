@@ -485,3 +485,4 @@ const resolveComplaint = asyncHandler(async (req, res) => {
     .status(200)
     .json(new apiResponse(200, "Complaint resolved successfully", complaint));
 });
+export {addTechnician,getAllTechnicians,updateTechnician,deactivateTechnician,activateTechnician,getMyProfile,updateMyProfile,getMyPendingComplaints,getResolvedComplaints,getComplaintById,startComplaint,resolveComplaint}
